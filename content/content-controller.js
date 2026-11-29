@@ -2,29 +2,132 @@
   const ContentApp = globalScope.ProfileAutofillContent || (globalScope.ProfileAutofillContent = {});
   const { state } = ContentApp;
 
+  function isOverlayElement(element) {
+    return ContentApp.isOverlayElement?.(element) === true;
+  }
+
+  // Events from inside open shadow roots are retargeted to the host at the
+  // document level. Web-component based forms need the real inner input.
+  function getEventTarget(event) {
+    const path = typeof event.composedPath === "function" ? event.composedPath() : [];
+    const first = path[0];
+    return first instanceof Element ? first : event.target;
+  }
+
+  function getDeepActiveElement() {
+    let active = document.activeElement;
+    while (active?.shadowRoot?.activeElement) {
+      active = active.shadowRoot.activeElement;
+    }
+    return active;
+  }
+
+  function isExtensionContextValid() {
+    try {
+      return Boolean(globalScope.chrome?.runtime?.id);
+    } catch {
+      return false;
+    }
+  }
+
   class FormAssistantController {
+    constructor(instanceId = "") {
+      this.instanceId = instanceId;
+      this.abortController = typeof AbortController === "function" ? new AbortController() : null;
+      this.tornDown = false;
+      this.storageListener = null;
+    }
+
+    // An extension update leaves the old copy running with an invalidated
+    // context. The newest copy marks the page; older ones step aside.
+    isCurrentInstance() {
+      if (this.tornDown) {
+        return false;
+      }
+
+      const marker = document.documentElement?.getAttribute(ContentApp.INSTANCE_ATTRIBUTE);
+      if (this.instanceId && marker && marker !== this.instanceId) {
+        return false;
+      }
+
+      // Unit tests and file previews run without an extension runtime.
+      return !globalScope.chrome?.runtime || isExtensionContextValid();
+    }
+
+    guard(handler) {
+      return (event) => {
+        if (!this.isCurrentInstance()) {
+          this.teardown();
+          return;
+        }
+        handler(event);
+      };
+    }
+
     async init() {
       state.settings = await ContentApp.loadSettings();
 
-      chrome.storage.onChanged.addListener((changes, areaName) => {
-        this.handleStorageChange(changes, areaName);
-      });
+      try {
+        this.storageListener = (changes, areaName) => {
+          if (!this.isCurrentInstance()) {
+            this.teardown();
+            return;
+          }
+          this.handleStorageChange(changes, areaName);
+        };
+        globalScope.chrome?.storage?.onChanged?.addListener(this.storageListener);
+      } catch {
+        // Some sandboxed or invalidated frames do not expose extension storage.
+      }
 
-      document.addEventListener("focusin", (event) => this.handleFocusIn(event), true);
-      document.addEventListener("focusout", (event) => this.handleFocusOut(event), true);
-      document.addEventListener("input", (event) => this.handleInput(event), true);
-      document.addEventListener("pointerdown", (event) => this.handlePointerDown(event), true);
-      document.addEventListener("mousedown", (event) => this.handlePointerDown(event), true);
-      document.addEventListener("click", (event) => this.handlePointerDown(event), true);
-      document.addEventListener("keydown", (event) => this.handleKeyDown(event), true);
-      document.addEventListener("scroll", () => this.handleViewportChange(), true);
-      window.addEventListener("resize", () => this.handleViewportChange());
-      document.addEventListener("change", (event) => this.handleDocumentChange(event), true);
+      const options = (capture) => (this.abortController
+        ? { capture, signal: this.abortController.signal }
+        : capture);
+      const listen = (target, type, handler, capture = true) => {
+        target.addEventListener(type, this.guard(handler), options(capture));
+      };
 
+      listen(document, "focusin", (event) => this.handleFocusIn(event));
+      listen(document, "focusout", (event) => this.handleFocusOut(event));
+      listen(document, "input", (event) => this.handleInput(event));
+      listen(document, "pointerdown", (event) => this.handlePointerDown(event));
+      listen(document, "mousedown", (event) => this.handlePointerDown(event));
+      listen(document, "click", (event) => this.handlePointerDown(event));
+      listen(document, "keydown", (event) => this.handleKeyDown(event));
+      listen(document, "scroll", () => this.handleViewportChange());
+      listen(window, "resize", () => this.handleViewportChange(), false);
+      listen(document, "change", (event) => this.handleDocumentChange(event));
+
+      ContentApp.removeLegacyOverlayRoots?.();
       ContentApp.observeDomChanges();
       ContentApp.queueAutoAgree();
+      ContentApp.queueChoiceSuggestion?.();
       this.refreshCurrentActiveElement();
       window.setTimeout(() => this.refreshCurrentActiveElement(), 150);
+    }
+
+    teardown() {
+      if (this.tornDown) {
+        return;
+      }
+
+      this.tornDown = true;
+      this.abortController?.abort();
+      try {
+        if (this.storageListener) {
+          globalScope.chrome?.storage?.onChanged?.removeListener(this.storageListener);
+        }
+      } catch {
+        // The runtime may already be gone.
+      }
+      state.mutationObserver?.disconnect();
+      state.mutationObserver = null;
+      window.clearTimeout(state.autoAgreeTimer);
+      window.clearTimeout(state.choiceSuggestionTimer);
+      ContentApp.destroyOverlay?.();
+      if (ContentApp.__controller === this) {
+        ContentApp.__bootstrapStarted = false;
+      }
     }
 
     handleStorageChange(changes, areaName) {
@@ -32,21 +135,31 @@
         return;
       }
 
+      state.dismissedChoiceSuggestionKeys.clear();
       state.settings = ContentApp.normalizeSettings(changes[ContentApp.STORAGE_KEY].newValue);
-      if (state.activeElement) {
+
+      if (state.activeElement && ContentApp.isFillableElement(state.activeElement)) {
         ContentApp.refreshSuggestion(state.activeElement);
       }
 
       ContentApp.queueAutoAgree();
+      ContentApp.queueChoiceSuggestion?.();
     }
 
     handleFocusIn(event) {
-      const target = event.target;
-      if (ContentApp.isOverlayElement(target)) {
+      const target = getEventTarget(event);
+      if (isOverlayElement(target)) {
         return;
       }
 
       if (!ContentApp.isFillableElement(target)) {
+        const choiceSuggestion = ContentApp.inferChoiceSuggestion?.(target);
+
+        if (choiceSuggestion) {
+          ContentApp.renderChoiceSuggestion(choiceSuggestion);
+          return;
+        }
+
         state.activeElement = null;
         ContentApp.hideOverlay();
         return;
@@ -57,24 +170,30 @@
     }
 
     handleInput(event) {
-      if (event.target !== state.activeElement) {
+      if (state.programmaticFill) {
         return;
       }
 
-      ContentApp.refreshSuggestion(event.target);
+      const target = getEventTarget(event);
+      if (target !== state.activeElement) {
+        return;
+      }
+
+      ContentApp.refreshSuggestion(target);
     }
 
     handleFocusOut(event) {
-      if (ContentApp.isOverlayElement(event.relatedTarget)) {
+      if (state.programmaticFill || isOverlayElement(event.relatedTarget)) {
         return;
       }
 
       window.setTimeout(() => {
-        if (ContentApp.isOverlayElement(document.activeElement)) {
+        const active = getDeepActiveElement();
+        if (isOverlayElement(active)) {
           return;
         }
 
-        if (document.activeElement !== state.activeElement) {
+        if (active !== state.activeElement) {
           state.activeElement = null;
           ContentApp.hideOverlay();
         }
@@ -82,8 +201,8 @@
     }
 
     handlePointerDown(event) {
-      const target = event.target;
-      if (ContentApp.isOverlayElement(target)) {
+      const target = getEventTarget(event);
+      if (isOverlayElement(target) || isOverlayElement(event.target)) {
         return;
       }
 
@@ -91,6 +210,14 @@
         return;
       }
 
+      if (
+        state.activeSuggestion?.kind === "choice" &&
+        ContentApp.isChoiceElementEventTarget?.(target, state.activeSuggestion.element)
+      ) {
+        return;
+      }
+
+      ContentApp.dismissActiveChoiceSuggestion?.();
       state.activeElement = null;
       ContentApp.hideOverlay();
     }
@@ -100,16 +227,18 @@
         return;
       }
 
+      ContentApp.dismissActiveChoiceSuggestion?.();
       state.activeElement = null;
       ContentApp.hideOverlay();
     }
 
     handleDocumentChange(event) {
-      if (ContentApp.isOverlayElement(event.target)) {
+      if (isOverlayElement(event.target)) {
         return;
       }
 
       ContentApp.queueAutoAgree();
+      ContentApp.queueChoiceSuggestion?.();
     }
 
     handleViewportChange() {
@@ -117,8 +246,8 @@
     }
 
     refreshCurrentActiveElement() {
-      const target = document.activeElement;
-      if (!ContentApp.isFillableElement(target) || ContentApp.isOverlayElement(target)) {
+      const target = getDeepActiveElement();
+      if (!ContentApp.isFillableElement(target) || isOverlayElement(target)) {
         return;
       }
 
@@ -127,5 +256,7 @@
     }
   }
 
+  ContentApp.getEventTarget = getEventTarget;
+  ContentApp.getDeepActiveElement = getDeepActiveElement;
   ContentApp.FormAssistantController = FormAssistantController;
 })(globalThis);

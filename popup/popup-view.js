@@ -2,108 +2,223 @@
   const PopupApp = globalScope.ProfileAutofillPopup || (globalScope.ProfileAutofillPopup = {});
   const { DEFAULT_PROFILE, PROFILE_FIELDS, ProfileDomainService } = PopupApp;
 
+  const CARRIER_BASES = ["SKT", "KT", "LGU+"];
+  const MVNO_SUFFIX = " 알뜰폰";
+  const TEXT_FIELDS = ["fullName", "email", "company", "postalCode", "addressLine1", "addressLine2"];
+
+  function formatPhone(digits) {
+    const value = String(digits || "").replace(/\D/g, "").slice(0, 11);
+    if (value.startsWith("02")) {
+      if (value.length <= 2) return value;
+      if (value.length <= 5) return `${value.slice(0, 2)}-${value.slice(2)}`;
+      if (value.length <= 9) return `${value.slice(0, 2)}-${value.slice(2, value.length - 4)}-${value.slice(-4)}`;
+      return `${value.slice(0, 2)}-${value.slice(2, 6)}-${value.slice(6, 10)}`;
+    }
+    if (value.length <= 3) return value;
+    if (value.length <= 7) return `${value.slice(0, 3)}-${value.slice(3)}`;
+    if (value.length <= 10) return `${value.slice(0, 3)}-${value.slice(3, 6)}-${value.slice(6)}`;
+    return `${value.slice(0, 3)}-${value.slice(3, 7)}-${value.slice(7)}`;
+  }
+
+  function formatBirthDate(raw) {
+    const digits = String(raw || "").replace(/\D/g, "").slice(0, 8);
+    if (digits.length <= 4) return digits;
+    if (digits.length <= 6) return `${digits.slice(0, 4)}.${digits.slice(4)}`;
+    return `${digits.slice(0, 4)}.${digits.slice(4, 6)}.${digits.slice(6)}`;
+  }
+
+  function getInitial(profileRecord) {
+    const source = (profileRecord?.profile?.fullName || profileRecord?.name || "").trim();
+    return source ? Array.from(source)[0].toUpperCase() : "+";
+  }
+
   class PopupView {
     constructor(doc) {
       this.doc = doc;
+      const $ = (id) => doc.getElementById(id);
       this.refs = {
-        form: doc.getElementById("profile-form"),
-        status: doc.getElementById("status"),
-        brandStatus: doc.getElementById("brandStatus"),
-        brandStatusWrap: doc.getElementById("statusPill"),
-        profileMetric: doc.getElementById("profileMetric"),
-        profileBadge: doc.getElementById("profileBadge"),
-        profileHint: doc.getElementById("profileHint"),
-        createProfileButton: doc.getElementById("createProfileButton"),
-        deleteProfileButton: doc.getElementById("deleteProfileButton"),
-        enableSuggestions: doc.getElementById("enableSuggestions"),
-        autoAgreeTerms: doc.getElementById("autoAgreeTerms"),
-        profileSelect: doc.getElementById("profileSelect"),
-        profileName: doc.getElementById("profileName"),
-        fullName: doc.getElementById("fullName"),
-        email: doc.getElementById("email"),
-        phone: doc.getElementById("phone"),
-        carrier: doc.getElementById("carrier"),
-        company: doc.getElementById("company"),
-        gender: doc.getElementById("gender"),
-        postalCode: doc.getElementById("postalCode"),
-        addressLine1: doc.getElementById("addressLine1"),
-        addressLine2: doc.getElementById("addressLine2"),
-        birthYear: doc.getElementById("birthYear"),
-        birthMonth: doc.getElementById("birthMonth"),
-        birthDay: doc.getElementById("birthDay")
+        form: $("profile-form"),
+        status: $("status"),
+        saveState: $("saveState"),
+        saveStateText: $("saveStateText"),
+        editorScroll: $("editorScroll"),
+        createProfileButton: $("createProfileButton"),
+        deleteProfileButton: $("deleteProfileButton"),
+        deleteProfileLabel: $("deleteProfileLabel"),
+        enableSuggestions: $("enableSuggestions"),
+        autoAgreeTerms: $("autoAgreeTerms"),
+        profileSelect: $("profileSelect"),
+        profileName: $("profileName"),
+        profileAvatar: $("profileAvatar"),
+        progressBar: $("progressBar"),
+        fullName: $("fullName"),
+        email: $("email"),
+        phone: $("phone"),
+        carrier: $("carrier"),
+        carrierMvno: $("carrierMvno"),
+        company: $("company"),
+        gender: $("gender"),
+        birthDate: $("birthDate"),
+        postalCode: $("postalCode"),
+        addressLine1: $("addressLine1"),
+        addressLine2: $("addressLine2"),
+        pageCard: $("pageCard"),
+        pageTitle: $("pageTitle"),
+        pageMeta: $("pageMeta"),
+        pageAction: $("pageAction")
       };
-
-      this.birthDateInputs = [
-        { element: this.refs.birthYear, maxLength: 4, pad: false },
-        { element: this.refs.birthMonth, maxLength: 2, pad: true },
-        { element: this.refs.birthDay, maxLength: 2, pad: true }
-      ];
+      this.carrierChips = Array.from(doc.querySelectorAll("[data-carrier]"));
+      this.genderItems = Array.from(doc.querySelectorAll("[data-gender]"));
+      this.tabs = Array.from(doc.querySelectorAll("[role='tab']"));
+      this.panels = Array.from(doc.querySelectorAll("[data-panel]"));
+      this.toastTimer = null;
 
       this.pickerConfigs = {
         profile: {
           key: "profile",
-          root: doc.getElementById("profilePicker"),
-          trigger: doc.getElementById("profilePickerTrigger"),
-          menu: doc.getElementById("profilePickerMenu"),
-          valueNode: doc.getElementById("profilePickerValue"),
-          metaNode: doc.getElementById("profilePickerMeta")
-        },
-        carrier: {
-          key: "carrier",
-          root: doc.getElementById("carrierPicker"),
-          trigger: doc.getElementById("carrierPickerTrigger"),
-          menu: doc.getElementById("carrierPickerMenu"),
-          valueNode: doc.getElementById("carrierPickerValue"),
-          metaNode: doc.getElementById("carrierPickerMeta"),
-          input: this.refs.carrier,
-          emptyLabel: "선택",
-          emptyMeta: "통신사를 선택하세요",
-          filledMeta: "현재 선택된 통신사"
-        },
-        gender: {
-          key: "gender",
-          root: doc.getElementById("genderPicker"),
-          trigger: doc.getElementById("genderPickerTrigger"),
-          menu: doc.getElementById("genderPickerMenu"),
-          valueNode: doc.getElementById("genderPickerValue"),
-          metaNode: doc.getElementById("genderPickerMeta"),
-          input: this.refs.gender,
-          emptyLabel: "선택",
-          emptyMeta: "성별을 선택하세요",
-          filledMeta: "현재 선택된 성별"
+          root: $("profilePicker"),
+          trigger: $("profilePickerTrigger"),
+          menu: $("profilePickerMenu"),
+          valueNode: $("profilePickerValue"),
+          metaNode: $("profilePickerMeta")
         }
       };
     }
 
     bind(controller) {
-      this.setupPhoneInput();
-      this.setupBirthDateInputs();
+      const { refs } = this;
 
-      this.refs.form.addEventListener("submit", (event) => controller.handleSubmit(event));
-      this.refs.createProfileButton.addEventListener("click", () => controller.handleCreateProfile());
-      this.refs.deleteProfileButton.addEventListener("click", () => controller.handleDeleteProfile());
+      refs.form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        controller.flushSave();
+      });
+      refs.form.addEventListener("input", (event) => {
+        if (event.target === refs.enableSuggestions || event.target === refs.autoAgreeTerms) {
+          return;
+        }
+        if (event.target === refs.phone) this.reformat(refs.phone, formatPhone);
+        if (event.target === refs.birthDate) this.reformat(refs.birthDate, formatBirthDate);
+        controller.handleFieldInput();
+      });
+      refs.form.addEventListener("focusout", () => controller.flushSave());
+      refs.enableSuggestions.addEventListener("change", () => controller.handleSettingsChange());
+      refs.autoAgreeTerms.addEventListener("change", () => controller.handleSettingsChange());
 
-      this.pickerConfigs.profile.trigger.addEventListener("click", (event) => controller.handlePickerToggle("profile", event));
-      this.pickerConfigs.profile.menu.addEventListener("click", (event) => controller.handleProfilePickerClick(event));
-      this.pickerConfigs.carrier.trigger.addEventListener("click", (event) => controller.handlePickerToggle("carrier", event));
-      this.pickerConfigs.carrier.menu.addEventListener("click", (event) => controller.handleSelectPickerClick("carrier", event));
-      this.pickerConfigs.gender.trigger.addEventListener("click", (event) => controller.handlePickerToggle("gender", event));
-      this.pickerConfigs.gender.menu.addEventListener("click", (event) => controller.handleSelectPickerClick("gender", event));
+      this.carrierChips.forEach((chip) => chip.addEventListener("click", () => {
+        const base = chip.dataset.carrier;
+        const current = this.getCarrierParts();
+        this.setCarrier(current.base === base ? "" : base, current.mvno);
+        controller.handleFieldInput({ immediate: true });
+      }));
+      refs.carrierMvno.addEventListener("click", () => {
+        const current = this.getCarrierParts();
+        this.setCarrier(current.base, !current.mvno);
+        controller.handleFieldInput({ immediate: true });
+      });
+      this.genderItems.forEach((item) => item.addEventListener("click", () => {
+        this.setGender(refs.gender.value === item.dataset.gender ? "" : item.dataset.gender);
+        controller.handleFieldInput({ immediate: true });
+      }));
+      this.bindRadioKeys(this.carrierChips);
+      this.bindRadioKeys(this.genderItems);
+
+      this.tabs.forEach((tab) => {
+        tab.addEventListener("click", () => this.setActiveTab(tab.dataset.tab));
+        tab.addEventListener("keydown", (event) => {
+          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+          event.preventDefault();
+          const index = this.tabs.indexOf(tab);
+          const next = event.key === "Home" ? 0
+            : event.key === "End" ? this.tabs.length - 1
+              : (index + (event.key === "ArrowLeft" ? -1 : 1) + this.tabs.length) % this.tabs.length;
+          this.setActiveTab(this.tabs[next].dataset.tab, true);
+        });
+      });
+
+      refs.createProfileButton.addEventListener("click", () => controller.handleCreateProfile());
+      refs.deleteProfileButton.addEventListener("click", () => controller.handleDeleteProfile());
+      refs.pageAction.addEventListener("click", () => controller.handlePageAction());
+
+      const profilePicker = this.pickerConfigs.profile;
+      profilePicker.trigger.addEventListener("click", (event) => controller.handlePickerToggle("profile", event));
+      profilePicker.menu.addEventListener("click", (event) => controller.handleProfilePickerClick(event));
+      profilePicker.trigger.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+        event.preventDefault();
+        controller.openPicker("profile");
+        this.focusPickerOption("profile", event.key, true);
+      });
+      profilePicker.menu.addEventListener("keydown", (event) => {
+        if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+          event.preventDefault();
+          this.focusPickerOption("profile", event.key);
+        }
+      });
 
       this.doc.addEventListener("mousedown", (event) => controller.handleDocumentPointerDown(event));
+      this.doc.addEventListener("focusin", (event) => controller.handleDocumentPointerDown(event));
       this.doc.addEventListener("keydown", (event) => controller.handleGlobalKeydown(event));
+      this.doc.addEventListener("visibilitychange", () => {
+        if (this.doc.visibilityState === "hidden") controller.flushSave();
+      });
+      globalScope.addEventListener?.("pagehide", () => controller.flushSave());
+    }
+
+    bindRadioKeys(items) {
+      items.forEach((item, index) => item.addEventListener("keydown", (event) => {
+        if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+        event.preventDefault();
+        const step = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1;
+        const next = items[(index + step + items.length) % items.length];
+        next.focus();
+        next.click();
+      }));
+    }
+
+    reformat(input, formatter) {
+      const before = input.value;
+      const caretFromEnd = before.length - (input.selectionEnd ?? before.length);
+      const formatted = formatter(before);
+      if (formatted !== before) {
+        input.value = formatted;
+        const caret = Math.max(0, formatted.length - caretFromEnd);
+        try { input.setSelectionRange(caret, caret); } catch { /* type=email */ }
+      }
+    }
+
+    setActiveTab(name, focus = false) {
+      this.tabs.forEach((tab) => {
+        const selected = tab.dataset.tab === name;
+        tab.setAttribute("aria-selected", selected ? "true" : "false");
+        tab.tabIndex = selected ? 0 : -1;
+        if (selected && focus) tab.focus();
+      });
+      this.panels.forEach((panel) => {
+        const show = panel.dataset.panel === name;
+        // Animate only on a tab switch, never on the first paint.
+        panel.dataset.animate = show && panel.hidden ? "true" : "false";
+        panel.hidden = !show;
+      });
+      this.refs.editorScroll.scrollTop = 0;
     }
 
     render(settings, uiState) {
       const activeProfile = ProfileDomainService.getActiveProfile(settings);
-
       this.applyGlobalSettings(settings);
       this.applyProfile(activeProfile);
-      this.renderProfilePicker(settings.profiles, activeProfile);
-      this.renderSelectPicker("carrier");
-      this.renderSelectPicker("gender");
-      this.renderDashboard(settings, activeProfile);
+      this.renderSummary(settings);
       this.syncDeleteButton(activeProfile, uiState.deleteArmedProfileId);
+    }
+
+    // Updates everything except the inputs, so typing never loses the caret.
+    renderSummary(settings) {
+      const activeProfile = ProfileDomainService.getActiveProfile(settings);
+      this.renderProfilePicker(settings.profiles, activeProfile);
+      const filled = ProfileDomainService.getFilledFieldCount(activeProfile?.profile);
+      const ratio = activeProfile ? Math.round((filled / PROFILE_FIELDS.length) * 100) : 0;
+      this.refs.progressBar.style.setProperty("--progress", `${ratio}%`);
+      this.refs.progressBar.parentElement.dataset.complete = ratio >= 100 ? "true" : "false";
+      this.refs.profileAvatar.textContent = getInitial(activeProfile);
     }
 
     applyGlobalSettings(settings) {
@@ -114,33 +229,40 @@
     applyProfile(profileRecord) {
       const profile = profileRecord?.profile || DEFAULT_PROFILE;
       this.refs.profileName.value = profileRecord?.name || "";
-      this.refs.fullName.value = profile.fullName || "";
-      this.refs.email.value = profile.email || "";
-      this.refs.phone.value = ProfileDomainService.normalizePhoneNumber(profile.phone);
-      this.refs.carrier.value = profile.carrier || "";
-      this.refs.company.value = profile.company || "";
-      this.refs.gender.value = profile.gender || "";
-      this.refs.postalCode.value = profile.postalCode || "";
-      this.refs.addressLine1.value = profile.addressLine1 || "";
-      this.refs.addressLine2.value = profile.addressLine2 || "";
-      this.populateBirthDateInputs(profile.birthDate);
+      TEXT_FIELDS.forEach((field) => { this.refs[field].value = profile[field] || ""; });
+      this.refs.phone.value = formatPhone(ProfileDomainService.normalizePhoneNumber(profile.phone));
+      const birth = ProfileDomainService.normalizeBirthDate(profile.birthDate);
+      this.refs.birthDate.value = birth ? birth.replace(/-/g, ".") : "";
+      const carrier = String(profile.carrier || "");
+      this.setCarrier(CARRIER_BASES.find((base) => carrier.startsWith(base)) || "", carrier.endsWith(MVNO_SUFFIX.trim()));
+      this.setGender(profile.gender || "");
     }
 
-    renderDashboard(settings, activeProfile) {
-      const filledCount = ProfileDomainService.getFilledFieldCount(activeProfile?.profile);
-      const totalCount = PROFILE_FIELDS.length;
-      const completionRate = totalCount > 0 ? Math.round((filledCount / totalCount) * 100) : 0;
-      const ready = Boolean(activeProfile) && filledCount >= 5;
+    getCarrierParts() {
+      const value = this.refs.carrier.value || "";
+      return {
+        base: CARRIER_BASES.find((base) => value.startsWith(base)) || "",
+        mvno: this.refs.carrierMvno.getAttribute("aria-pressed") === "true"
+      };
+    }
 
-      this.refs.profileMetric.textContent = `${settings.profiles.length}개`;
-      this.refs.profileBadge.textContent = `${completionRate}%`;
-      this.refs.profileHint.textContent = activeProfile
-        ? `${activeProfile.name} 기준 ${filledCount}/${totalCount}개 입력됨.\n추천 오버레이 ${settings.enableSuggestions ? "ON" : "OFF"} · 전체동의 ${settings.autoAgreeTerms ? "ON" : "OFF"}`
-        : "저장된 프로필이 없습니다.\n새 프로필을 추가하거나 현재 입력값을 저장해 시작하세요.";
-      this.refs.brandStatus.textContent = activeProfile
-        ? (ready ? "즉시 자동완성 가능" : "프로필 입력 대기")
-        : "프로필 없음";
-      this.refs.brandStatusWrap.dataset.state = ready ? "online" : "idle";
+    setCarrier(base, mvno) {
+      this.refs.carrier.value = base ? `${base}${mvno ? MVNO_SUFFIX : ""}` : "";
+      this.refs.carrierMvno.setAttribute("aria-pressed", mvno ? "true" : "false");
+      this.carrierChips.forEach((chip) => {
+        const selected = chip.dataset.carrier === base;
+        chip.setAttribute("aria-checked", selected ? "true" : "false");
+        chip.tabIndex = selected || (!base && chip === this.carrierChips[0]) ? 0 : -1;
+      });
+    }
+
+    setGender(value) {
+      this.refs.gender.value = value;
+      this.genderItems.forEach((item, index) => {
+        const selected = item.dataset.gender === value;
+        item.setAttribute("aria-checked", selected ? "true" : "false");
+        item.tabIndex = selected || (!value && index === 0) ? 0 : -1;
+      });
     }
 
     renderProfilePicker(profiles, activeProfile) {
@@ -148,85 +270,59 @@
       this.refs.profileSelect.value = activeProfile?.id || "";
 
       if (!profiles.length) {
-        config.valueNode.textContent = "저장된 프로필 없음";
-        config.metaNode.textContent = "프로필을 추가해 시작하세요";
+        config.valueNode.textContent = "새 프로필";
+        config.metaNode.textContent = "정보를 입력하면 자동으로 저장돼요";
         config.trigger.disabled = true;
-
-        const emptyState = this.doc.createElement("div");
-        emptyState.className = "profile-picker__empty";
-        emptyState.textContent = "저장된 프로필이 없습니다.";
-        config.menu.replaceChildren(emptyState);
+        const empty = this.doc.createElement("div");
+        empty.className = "menu__empty";
+        empty.textContent = "저장된 프로필이 없습니다.";
+        config.menu.replaceChildren(empty);
         return;
       }
+
+      const describe = (record) => {
+        const filled = ProfileDomainService.getFilledFieldCount(record.profile);
+        const who = record.profile?.fullName?.trim();
+        return `${who ? `${who} · ` : ""}${filled}/${PROFILE_FIELDS.length}개 입력`;
+      };
 
       config.valueNode.textContent = activeProfile?.name || "프로필 선택";
-      config.metaNode.textContent = activeProfile
-        ? `${ProfileDomainService.getFilledFieldCount(activeProfile.profile)}/${PROFILE_FIELDS.length}개 입력됨`
-        : `${profiles.length}개 프로필 저장됨`;
-      config.trigger.disabled = false;
+      config.metaNode.textContent = activeProfile ? describe(activeProfile) : `${profiles.length}개 프로필`;
+      config.trigger.disabled = profiles.length < 2 && !activeProfile;
 
       const fragment = this.doc.createDocumentFragment();
-      profiles.forEach((profileRecord) => {
-        const optionButton = this.doc.createElement("button");
-        optionButton.type = "button";
-        optionButton.className = "profile-picker__option";
-        optionButton.dataset.profileId = profileRecord.id;
-        optionButton.setAttribute("role", "option");
-        optionButton.setAttribute("aria-selected", profileRecord.id === activeProfile?.id ? "true" : "false");
+      profiles.forEach((record) => {
+        const isActive = record.id === activeProfile?.id;
+        const option = this.doc.createElement("button");
+        option.type = "button";
+        option.className = "menu__option";
+        option.dataset.profileId = record.id;
+        option.setAttribute("role", "option");
+        option.setAttribute("aria-selected", isActive ? "true" : "false");
+        option.tabIndex = isActive ? 0 : -1;
 
-        if (profileRecord.id === activeProfile?.id) {
-          optionButton.classList.add("is-active");
-        }
-
+        const avatar = this.doc.createElement("span");
+        avatar.className = "avatar avatar--sm";
+        avatar.textContent = getInitial(record);
+        const copy = this.doc.createElement("span");
+        copy.className = "menu__copy";
         const title = this.doc.createElement("strong");
-        title.className = "profile-picker__option-title";
-        title.textContent = profileRecord.name;
-
+        title.className = "menu__title";
+        title.textContent = record.name;
         const meta = this.doc.createElement("span");
-        meta.className = "profile-picker__option-meta";
-        meta.textContent = `${ProfileDomainService.getFilledFieldCount(profileRecord.profile)}/${PROFILE_FIELDS.length}개 입력됨`;
+        meta.className = "menu__meta";
+        meta.textContent = describe(record);
+        copy.append(title, meta);
+        const check = this.doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+        check.setAttribute("class", "icon icon--sm menu__check");
+        check.setAttribute("aria-hidden", "true");
+        const use = this.doc.createElementNS("http://www.w3.org/2000/svg", "use");
+        use.setAttribute("href", "#i-check");
+        check.appendChild(use);
 
-        optionButton.append(title, meta);
-        fragment.append(optionButton);
+        option.append(avatar, copy, check);
+        fragment.append(option);
       });
-
-      config.menu.replaceChildren(fragment);
-    }
-
-    renderSelectPicker(key) {
-      const config = this.pickerConfigs[key];
-      if (!config?.input) {
-        return;
-      }
-
-      const options = Array.from(config.input.options).filter((option) => !option.disabled);
-      const selectedOption = options.find((option) => option.value === config.input.value) || options[0] || null;
-
-      config.valueNode.textContent = selectedOption?.textContent?.trim() || config.emptyLabel;
-      config.metaNode.textContent = selectedOption?.value ? config.filledMeta : config.emptyMeta;
-      config.trigger.disabled = options.length === 0;
-
-      const fragment = this.doc.createDocumentFragment();
-      options.forEach((option) => {
-        const optionButton = this.doc.createElement("button");
-        optionButton.type = "button";
-        optionButton.className = "profile-picker__option profile-picker__option--compact";
-        optionButton.dataset.value = option.value;
-        optionButton.setAttribute("role", "option");
-        optionButton.setAttribute("aria-selected", option.value === config.input.value ? "true" : "false");
-
-        if (option.value === config.input.value) {
-          optionButton.classList.add("is-active");
-        }
-
-        const title = this.doc.createElement("strong");
-        title.className = "profile-picker__option-title";
-        title.textContent = option.textContent.trim() || config.emptyLabel;
-
-        optionButton.append(title);
-        fragment.append(optionButton);
-      });
-
       config.menu.replaceChildren(fragment);
     }
 
@@ -246,53 +342,51 @@
         carrier: this.refs.carrier.value,
         company: this.refs.company.value.trim(),
         gender: this.refs.gender.value,
-        birthDate: this.buildBirthDateValue(),
+        birthDate: ProfileDomainService.normalizeBirthDate(this.refs.birthDate.value),
         postalCode: this.refs.postalCode.value.trim(),
         addressLine1: this.refs.addressLine1.value.trim(),
         addressLine2: this.refs.addressLine2.value.trim()
       };
     }
 
-    populateBirthDateInputs(rawValue) {
-      const normalized = ProfileDomainService.normalizeBirthDate(rawValue);
-      if (!normalized) {
-        this.refs.birthYear.value = "";
-        this.refs.birthMonth.value = "";
-        this.refs.birthDay.value = "";
-        return;
-      }
-
-      const [year, month, day] = normalized.split("-");
-      this.refs.birthYear.value = year;
-      this.refs.birthMonth.value = month;
-      this.refs.birthDay.value = day;
-    }
-
-    buildBirthDateValue() {
-      const year = String(this.refs.birthYear.value || "").replace(/\D/g, "").slice(0, 4);
-      const month = String(this.refs.birthMonth.value || "").replace(/\D/g, "").slice(0, 2);
-      const day = String(this.refs.birthDay.value || "").replace(/\D/g, "").slice(0, 2);
-
-      return ProfileDomainService.normalizeBirthDate(
-        `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`
-      );
+    setSaveState(state) {
+      const labels = { idle: "자동 저장", saving: "저장 중", saved: "저장됨", error: "저장 실패" };
+      this.refs.saveState.dataset.state = state;
+      this.refs.saveStateText.textContent = labels[state] || labels.idle;
     }
 
     setStatus(message, tone = "idle") {
-      this.refs.status.textContent = message;
-      this.refs.status.dataset.state = tone;
+      const toast = this.refs.status;
+      globalScope.clearTimeout(this.toastTimer);
+      toast.textContent = message || "";
+      toast.dataset.state = tone;
+      toast.dataset.visible = message ? "true" : "false";
+      if (message) {
+        this.toastTimer = globalScope.setTimeout(() => { toast.dataset.visible = "false"; }, tone === "warning" ? 2600 : 2000);
+      }
+    }
+
+    renderPageStatus(status) {
+      const { pageCard, pageTitle, pageMeta, pageAction } = this.refs;
+      pageCard.dataset.state = status.state;
+      pageTitle.textContent = status.title;
+      pageMeta.textContent = status.meta;
+      pageAction.hidden = !status.action;
+      pageAction.disabled = Boolean(status.busy);
+      pageAction.textContent = status.action || "";
+      pageAction.classList.toggle("pill-button--quiet", status.state === "offline");
     }
 
     syncDeleteButton(activeProfile, armedProfileId) {
+      const armed = Boolean(armedProfileId && activeProfile?.id === armedProfileId);
       this.refs.deleteProfileButton.disabled = !activeProfile;
-      this.refs.deleteProfileButton.textContent = armedProfileId && activeProfile?.id === armedProfileId
-        ? "삭제 확인"
-        : "삭제";
+      this.refs.deleteProfileButton.dataset.armed = armed ? "true" : "false";
+      this.refs.deleteProfileLabel.textContent = armed ? "한 번 더 누르면 삭제돼요" : "이 프로필 삭제";
     }
 
     focusProfileName() {
-      this.refs.profileName.focus();
-      this.refs.profileName.select();
+      this.setActiveTab("basic");
+      this.refs.fullName.focus();
     }
 
     isPickerDisabled(key) {
@@ -307,81 +401,39 @@
       this.pickerConfigs[key]?.trigger.focus();
     }
 
-    setSelectValue(key, value) {
-      const input = this.pickerConfigs[key]?.input;
-      if (!input) {
+    focusPickerOption(key, direction, initial = false) {
+      const options = Array.from(this.pickerConfigs[key].menu.querySelectorAll("button[role='option']"));
+      if (!options.length) {
         return;
       }
-
-      input.value = value;
-      input.dispatchEvent(new Event("change", { bubbles: true }));
+      let index = options.indexOf(this.doc.activeElement);
+      if (initial) {
+        index = options.findIndex((option) => option.getAttribute("aria-selected") === "true");
+        if (index < 0) index = direction === "ArrowUp" ? options.length - 1 : 0;
+      } else if (direction === "Home") {
+        index = 0;
+      } else if (direction === "End") {
+        index = options.length - 1;
+      } else {
+        index = (index + (direction === "ArrowUp" ? -1 : 1) + options.length) % options.length;
+      }
+      options.forEach((option, optionIndex) => { option.tabIndex = optionIndex === index ? 0 : -1; });
+      options[index].focus();
     }
 
     setPickerOpenState(key, isOpen) {
       const config = this.pickerConfigs[key];
-      if (!config) {
-        return;
-      }
-
+      if (!config) return;
       config.root.dataset.open = isOpen ? "true" : "false";
       config.trigger.setAttribute("aria-expanded", isOpen ? "true" : "false");
-
-      const fieldNode = config.root.closest(".field");
-      if (fieldNode) {
-        fieldNode.classList.toggle("field--picker-open", isOpen);
-      }
     }
 
-    updatePickerPlacement(key) {
-      const config = this.pickerConfigs[key];
-      if (!config?.root || !config?.menu) {
-        return;
-      }
-
-      const rootRect = config.root.getBoundingClientRect();
-      const menuHeight = Math.min(config.menu.scrollHeight || 0, key === "profile" ? 248 : 176);
-      const spaceBelow = window.innerHeight - rootRect.bottom;
-      const spaceAbove = rootRect.top;
-      const shouldOpenUpward = spaceBelow < menuHeight + 12 && spaceAbove > spaceBelow;
-
-      config.root.dataset.placement = shouldOpenUpward ? "top" : "bottom";
-    }
-
-    setupPhoneInput() {
-      this.refs.phone.addEventListener("input", () => {
-        const normalized = ProfileDomainService.normalizePhoneNumber(this.refs.phone.value);
-        if (this.refs.phone.value !== normalized) {
-          this.refs.phone.value = normalized;
-        }
-      });
-    }
-
-    setupBirthDateInputs() {
-      this.birthDateInputs.forEach((field, index) => {
-        field.element.addEventListener("input", () => {
-          field.element.value = String(field.element.value || "")
-            .replace(/\D/g, "")
-            .slice(0, field.maxLength);
-
-          if (field.element.value.length === field.maxLength && this.birthDateInputs[index + 1]) {
-            this.birthDateInputs[index + 1].element.focus();
-          }
-        });
-
-        field.element.addEventListener("blur", () => {
-          if (field.pad && field.element.value.length === 1) {
-            field.element.value = field.element.value.padStart(2, "0");
-          }
-        });
-
-        field.element.addEventListener("keydown", (event) => {
-          if (event.key === "Backspace" && !field.element.value && this.birthDateInputs[index - 1]) {
-            this.birthDateInputs[index - 1].element.focus();
-          }
-        });
-      });
+    updatePickerPlacement() {
+      // The menu is anchored with CSS; nothing to measure.
     }
   }
 
+  PopupApp.formatPhone = formatPhone;
+  PopupApp.formatBirthDate = formatBirthDate;
   PopupApp.PopupView = PopupView;
 })(globalThis);

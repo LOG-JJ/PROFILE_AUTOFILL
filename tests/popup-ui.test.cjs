@@ -1,0 +1,122 @@
+// NODE_PATH must include jsdom. Drives popup.html with a fake chrome API.
+const { JSDOM } = require('jsdom');
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const KEY = 'profileAutofillSettings';
+const SCRIPTS = [...fs.readFileSync(path.join(root, 'popup.html'), 'utf8').matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);
+
+async function openPopup(initial, page = { alive: true, count: 3 }) {
+  const html = fs.readFileSync(path.join(root, 'popup.html'), 'utf8').replace(/<script[^>]*><\/script>/g, '');
+  const dom = new JSDOM(html, { url: 'chrome-extension://test/popup.html', runScripts: 'outside-only', pretendToBeVisual: true });
+  const w = dom.window;
+  const store = { [KEY]: initial };
+  const calls = { fill: 0, reconnect: 0 };
+  w.chrome = {
+    storage: { local: {
+      async get(key) { return { [key]: store[key] }; },
+      async set(value) { Object.assign(store, JSON.parse(JSON.stringify(value))); }
+    } },
+    tabs: { async query() { return [{ id: 7, url: 'https://company.ninehire.site/job_posting/a/apply' }]; } },
+    scripting: {
+      async executeScript(options) {
+        if (options.files) { calls.reconnect += 1; return []; }
+        const source = String(options.func);
+        if (source.includes('getPageStatus')) return [{ frameId: 0, result: { alive: page.alive, count: page.count, types: ['fullName', 'email', 'phone'].slice(0, page.count) } }];
+        if (source.includes('fillPageFields')) { calls.fill += 1; return [{ frameId: 0, result: 3 }]; }
+        return [];
+      },
+      async insertCSS() {}
+    }
+  };
+  for (const src of SCRIPTS) w.eval(fs.readFileSync(path.join(root, src), 'utf8'));
+  await new Promise(resolve => setTimeout(resolve, 30));
+  return { dom, w, store, calls, $: id => w.document.getElementById(id) };
+}
+
+const sample = {
+  enableSuggestions: true, autoAgreeTerms: false, activeProfileId: 'p1',
+  profiles: [{ id: 'p1', name: '개인 프로필', profile: { fullName: '김민서', email: 'minseo@example.com', phone: '01012345678', carrier: 'KT 알뜰폰', gender: '여성', birthDate: '1995-03-14' } }]
+};
+
+test('popup renders the saved profile with formatted values and chip state', async () => {
+  const { dom, w, $ } = await openPopup(sample);
+  try {
+    assert.equal($('fullName').value, '김민서');
+    assert.equal($('phone').value, '010-1234-5678');
+    assert.equal($('birthDate').value, '1995.03.14');
+    assert.equal(w.document.querySelector('[data-carrier="KT"]').getAttribute('aria-checked'), 'true');
+    assert.equal($('carrierMvno').getAttribute('aria-pressed'), 'true');
+    assert.equal(w.document.querySelector('[data-gender="여성"]').getAttribute('aria-checked'), 'true');
+    assert.equal($('profileAvatar').textContent, '김');
+    assert.equal($('pageTitle').textContent, '입력할 수 있는 칸 3개');
+  } finally { dom.window.close(); }
+});
+
+test('typing autosaves digits-only phone and ISO birth date', async () => {
+  const { dom, w, store, $ } = await openPopup(sample);
+  try {
+    $('phone').value = '01098765432';
+    $('phone').dispatchEvent(new w.Event('input', { bubbles: true }));
+    assert.equal($('phone').value, '010-9876-5432');
+    $('birthDate').value = '19990102';
+    $('birthDate').dispatchEvent(new w.Event('input', { bubbles: true }));
+    assert.equal($('birthDate').value, '1999.01.02');
+    w.document.querySelector('[data-carrier="SKT"]').click();
+    await new Promise(resolve => setTimeout(resolve, 450));
+    const saved = store[KEY].profiles[0].profile;
+    assert.equal(saved.phone, '01098765432');
+    assert.equal(saved.birthDate, '1999-01-02');
+    assert.equal(saved.carrier, 'SKT 알뜰폰');
+  } finally { dom.window.close(); }
+});
+
+test('first input without any profile creates one automatically', async () => {
+  const { dom, w, store, $ } = await openPopup(undefined);
+  try {
+    $('fullName').value = '이서준';
+    $('fullName').dispatchEvent(new w.Event('input', { bubbles: true }));
+    await new Promise(resolve => setTimeout(resolve, 450));
+    assert.equal(store[KEY].profiles.length, 1);
+    assert.equal(store[KEY].profiles[0].profile.fullName, '이서준');
+    assert.equal($('profilePickerValue').textContent, '프로필 1');
+  } finally { dom.window.close(); }
+});
+
+test('page card fills the page or reconnects a stale tab', async () => {
+  const ready = await openPopup(sample);
+  try {
+    ready.$('pageAction').click();
+    await new Promise(resolve => setTimeout(resolve, 30));
+    assert.equal(ready.calls.fill, 1);
+    assert.equal(ready.$('pageTitle').textContent, '3칸을 채웠어요');
+  } finally { ready.dom.window.close(); }
+
+  const stale = await openPopup(sample, { alive: false, count: 0 });
+  try {
+    assert.equal(stale.$('pageAction').textContent, '다시 연결');
+    stale.$('pageAction').click();
+    await new Promise(resolve => setTimeout(resolve, 30));
+    assert.equal(stale.calls.reconnect, 1);
+  } finally { stale.dom.window.close(); }
+});
+
+test('delete needs a second press and Korean particles follow the last syllable', async () => {
+  const { dom, w, store, $ } = await openPopup(sample);
+  try {
+    const { withParticle } = w.ProfileAutofillPopup;
+    assert.equal(withParticle('회사 지원용', '으로/로'), "'회사 지원용'으로");
+    assert.equal(withParticle('개인 프로필', '으로/로'), "'개인 프로필'로");
+    assert.equal(withParticle('프로필 2', '을/를'), "'프로필 2'를");
+    $('deleteProfileButton').click();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(store[KEY].profiles.length, 1);
+    assert.equal($('deleteProfileButton').dataset.armed, 'true');
+    $('deleteProfileButton').click();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(store[KEY].profiles.length, 0);
+  } finally { dom.window.close(); }
+});

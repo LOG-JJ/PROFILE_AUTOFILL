@@ -1,3 +1,5 @@
+/* Page-level styles only. The suggestion card itself is styled inside its
+   own closed shadow root (content/content-overlay.js). */
 @font-face {
   font-family: "Pretendard Variable";
   font-style: normal;
@@ -6,136 +8,29 @@
   src: url("./fonts/PretendardVariable.woff2") format("woff2-variations");
 }
 
-#profile-autofill-assistant-root {
-  all: initial;
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 2147483646;
-  isolation: isolate;
-  font-family: "Pretendard Variable", "Pretendard", "SUIT Variable", "Malgun Gothic", sans-serif;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  font-synthesis: none;
-}
-
-#profile-autofill-assistant-root,
-#profile-autofill-assistant-root *,
-#profile-autofill-assistant-root *::before,
-#profile-autofill-assistant-root *::after {
-  box-sizing: border-box;
-  font-family: "Pretendard Variable", "Pretendard", "SUIT Variable", "Malgun Gothic", sans-serif !important;
-  text-rendering: optimizeLegibility !important;
-  -webkit-font-smoothing: antialiased !important;
-  -moz-osx-font-smoothing: grayscale !important;
-  font-synthesis: none !important;
-}
-
+/* A ring around the field the card refers to. Never touch the page's own
+   background or border, so dark or branded inputs keep their look. */
 :where(input, textarea, select)[data-paa-active="true"] {
-  border-color: rgba(75, 123, 247, 0.45) !important;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(241, 246, 255, 0.98)) !important;
-  box-shadow: 0 0 0 3px rgba(75, 123, 247, 0.12) !important;
-  transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease !important;
+  outline: 2px solid rgba(61, 90, 254, 0.55) !important;
+  outline-offset: 2px !important;
+  transition: outline-color 160ms ease !important;
+}
+
+:where(button, a, [role="button"], [onclick], [tabindex]):not(input):not(textarea):not(select)[data-paa-active="true"] {
+  outline: 2px solid rgba(61, 90, 254, 0.55) !important;
+  outline-offset: 3px !important;
 }
 
 :where(input, textarea, select)[data-paa-filled="true"] {
-  animation: paa-filled-flash 900ms ease;
+  animation: paa-filled-flash 900ms ease-out;
 }
 
 @keyframes paa-filled-flash {
-  0% {
-    box-shadow: 0 0 0 0 rgba(95, 208, 139, 0) !important;
-  }
-
-  30% {
-    box-shadow: 0 0 0 5px rgba(95, 208, 139, 0.16) !important;
-  }
-
-  100% {
-    box-shadow: 0 0 0 0 rgba(95, 208, 139, 0) !important;
-  }
+  0% { box-shadow: 0 0 0 0 rgba(18, 183, 106, 0); }
+  25% { box-shadow: 0 0 0 4px rgba(18, 183, 106, 0.28); }
+  100% { box-shadow: 0 0 0 0 rgba(18, 183, 106, 0); }
 }
 
-.paa-card {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 2147483647;
-  pointer-events: auto;
-  isolation: isolate;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  width: min(260px, calc(100vw - 24px));
-  padding: 7px;
-  border-radius: 13px;
-  border: 1px solid rgba(255, 255, 255, 0.88);
-  background: linear-gradient(180deg, rgba(250, 252, 255, 0.82) 0%, rgba(243, 247, 253, 0.72) 100%);
-  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.12);
-  color: #171f30;
-  backdrop-filter: blur(16px) saturate(135%);
-  will-change: transform;
-}
-
-.paa-card[hidden] {
-  display: none !important;
-}
-
-.paa-card__preview {
-  min-width: 0;
-  padding: 5px 3px 5px 5px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: #171f30;
-  font-size: 12px;
-  font-weight: 750;
-  letter-spacing: 0;
-  line-height: 1.2;
-}
-
-.paa-card__actions {
-  display: flex;
-  align-items: center;
-}
-
-.paa-card__button {
-  all: unset;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 9px;
-  padding: 7px 10px;
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: 0;
-  white-space: nowrap;
-  word-break: keep-all;
-  overflow-wrap: normal;
-  text-align: center;
-  min-width: 0;
-  min-height: 28px;
-  cursor: pointer;
-  appearance: none !important;
-  -webkit-appearance: none !important;
-  border: 0 !important;
-  outline: 0 !important;
-  text-decoration: none !important;
-  text-shadow: none !important;
-  opacity: 1 !important;
-  visibility: visible !important;
-  filter: none !important;
-  mix-blend-mode: normal !important;
-  -webkit-text-fill-color: currentColor !important;
-}
-
-.paa-card__button--primary {
-  background: linear-gradient(135deg, #0f1834 0%, #08122a 100%);
-  color: #ffffff !important;
-  background: linear-gradient(135deg, #0f1834 0%, #08122a 100%) !important;
-  box-shadow: 0 7px 12px rgba(8, 18, 42, 0.14);
+@media (prefers-reduced-motion: reduce) {
+  :where(input, textarea, select)[data-paa-filled="true"] { animation: none; }
 }

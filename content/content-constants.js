@@ -2,8 +2,15 @@
   const ContentApp = globalScope.ProfileAutofillContent || (globalScope.ProfileAutofillContent = {});
 
   ContentApp.STORAGE_KEY = "profileAutofillSettings";
+  ContentApp.INSTANCE_ATTRIBUTE = "data-paa-instance";
+  ContentApp.OVERLAY_HOST_ID = "paa-overlay-host";
+  // Root id used by versions up to 0.1.28. Orphaned copies of those scripts
+  // can survive an extension update until the page reloads.
+  ContentApp.LEGACY_OVERLAY_ROOT_ID = "profile-autofill-assistant-root";
   ContentApp.FIELD_TYPES = [
     "fullName",
+    "familyName",
+    "givenName",
     "email",
     "phone",
     "carrier",
@@ -18,6 +25,8 @@
 
   ContentApp.LABELS = {
     fullName: "이름",
+    familyName: "성",
+    givenName: "이름",
     email: "이메일",
     phone: "전화번호",
     birthDate: "생년월일",
@@ -31,7 +40,9 @@
   };
 
   ContentApp.RULES = {
-    fullName: ["name", "full name", "fullname", "realname", "성명", "이름", "받는분", "받는 사람", "수령인"],
+    fullName: ["name", "full name", "fullname", "realname", "성명", "이름", "성함", "받는분", "받는 사람", "수령인"],
+    familyName: ["last name", "lastname", "family name", "familyname", "surname"],
+    givenName: ["first name", "firstname", "given name", "givenname", "forename"],
     email: ["email", "e-mail", "mail", "이메일"],
     phone: ["phone", "mobile", "tel", "contact", "휴대폰", "전화", "연락처", "핸드폰"],
     birthDate: ["birth", "birthday", "birthdate", "date of birth", "dob", "생년월일", "생일", "출생"],
@@ -104,8 +115,8 @@
 
   ContentApp.AUTOCOMPLETE_MAP = {
     name: "fullName",
-    "given-name": "fullName",
-    "family-name": "fullName",
+    "given-name": "givenName",
+    "family-name": "familyName",
     email: "email",
     tel: "phone",
     bday: "birthDate",
@@ -165,12 +176,17 @@
     addressLine2: ""
   };
 
-  ContentApp.state = {
+  ContentApp.state = ContentApp.state || {
     settings: null,
     activeElement: null,
     activeSuggestion: null,
     overlayRoot: null,
+    overlayShadow: null,
     overlay: null,
+    fillAllFields: [],
+    fillAllTimer: null,
+    overlayHideTimer: null,
+    programmaticFill: false,
     overlayTrackFrame: null,
     overlayCurrentX: null,
     overlayCurrentY: null,
@@ -178,6 +194,32 @@
     overlayTargetY: null,
     highlightedElement: null,
     mutationObserver: null,
-    autoAgreeTimer: null
+    autoAgreeTimer: null,
+    choiceSuggestionTimer: null,
+    dismissedChoiceSuggestionKeys: new Set(),
+  };
+
+  // The controller receives focus events as soon as content scripts are ready,
+  // so this must be available independently of the inference module.
+  ContentApp.isOverlayElement = function isOverlayElement(element) {
+    const { overlay, overlayRoot } = ContentApp.state;
+
+    if (!overlayRoot) {
+      return false;
+    }
+
+    if (element === overlayRoot) {
+      return true;
+    }
+
+    if (typeof Node === "undefined" || !(element instanceof Node)) {
+      return false;
+    }
+
+    return Boolean(
+      (overlay && overlay.contains(element)) ||
+      overlayRoot.contains(element) ||
+      (ContentApp.state.overlayShadow && element.getRootNode?.() === ContentApp.state.overlayShadow)
+    );
   };
 })(globalThis);

@@ -1,20 +1,36 @@
 (function initPopupController(globalScope) {
   const PopupApp = globalScope.ProfileAutofillPopup || (globalScope.ProfileAutofillPopup = {});
-  const {
-    DEFAULT_STATUS_MESSAGE,
-    ProfileDomainService
-  } = PopupApp;
+  const { ProfileDomainService } = PopupApp;
+
+  const SAVE_DEBOUNCE_MS = 350;
+
+  // Korean particles depend on the last syllable: 을/를, 으로/로.
+  function withParticle(word, pair) {
+    const text = String(word || "");
+    const code = text.charCodeAt(text.length - 1) - 0xac00;
+    const hasFinal = code >= 0 && code <= 11171 && code % 28 !== 0;
+    const finalIsRieul = hasFinal && code % 28 === 8;
+    if (pair === "을/를") return `'${text}'${hasFinal ? "을" : "를"}`;
+    if (pair === "으로/로") return `'${text}'${hasFinal && !finalIsRieul ? "으로" : "로"}`;
+    return `'${text}'`;
+  }
 
   class PopupController {
-    constructor(view, repository) {
+    constructor(view, repository, pageBridge = PopupApp.PageBridge ? new PopupApp.PageBridge() : null) {
       this.view = view;
       this.repository = repository;
+      this.pageBridge = pageBridge;
       this.state = {
         settings: ProfileDomainService.normalizeSettings(null),
-        statusTimer: null,
+        saveTimer: null,
+        savedTimer: null,
+        dirty: false,
+        savePromise: Promise.resolve(),
         deleteConfirmTimer: null,
         deleteArmedProfileId: "",
-        openPickerKey: ""
+        openPickerKey: "",
+        tab: null,
+        page: { state: "checking" }
       };
     }
 
@@ -22,7 +38,7 @@
       this.view.bind(this);
       this.state.settings = await this.repository.load();
       this.render();
-      this.setStatus(DEFAULT_STATUS_MESSAGE);
+      void this.refreshPageStatus();
     }
 
     render() {
@@ -30,39 +46,73 @@
         deleteArmedProfileId: this.state.deleteArmedProfileId
       });
 
-      if (this.state.openPickerKey) {
-        if (this.view.isPickerDisabled(this.state.openPickerKey)) {
-          this.closePicker(this.state.openPickerKey);
-        } else {
-          this.view.updatePickerPlacement(this.state.openPickerKey);
-        }
+      if (this.state.openPickerKey && this.view.isPickerDisabled(this.state.openPickerKey)) {
+        this.closePicker(this.state.openPickerKey);
       }
     }
 
-    async handleSubmit(event) {
-      event.preventDefault();
+    // ---- Autosave -------------------------------------------------------
 
-      this.closeAllPickers();
+    handleFieldInput({ immediate = false } = {}) {
+      this.state.dirty = true;
       this.clearDeleteConfirmation();
-      this.applyFormStateToSettings({ createIfMissing: true });
-      await this.persistSettings();
-      this.render();
-      this.setStatus("현재 프로필을 저장했고 바로 자동완성에 반영됩니다.", "success");
+      this.view.setSaveState("saving");
+      globalScope.clearTimeout(this.state.saveTimer);
+      this.state.saveTimer = globalScope.setTimeout(() => void this.flushSave(), immediate ? 0 : SAVE_DEBOUNCE_MS);
     }
 
+    async handleSettingsChange() {
+      this.syncGlobalSettingsFromView();
+      await this.persistSettings();
+      this.markSaved();
+      void this.refreshPageStatus();
+    }
+
+    flushSave() {
+      globalScope.clearTimeout(this.state.saveTimer);
+      if (!this.state.dirty) {
+        return this.state.savePromise;
+      }
+
+      this.state.dirty = false;
+      this.applyFormStateToSettings({ createIfMissing: true });
+      this.state.savePromise = this.persistSettings()
+        .then(() => {
+          this.view.renderSummary(this.state.settings);
+          this.view.syncDeleteButton(ProfileDomainService.getActiveProfile(this.state.settings), this.state.deleteArmedProfileId);
+          this.markSaved();
+          if (this.state.page.state === "ready" || this.state.page.state === "empty") {
+            void this.refreshPageStatus();
+          }
+        })
+        .catch(() => {
+          this.state.dirty = true;
+          this.view.setSaveState("error");
+        });
+      return this.state.savePromise;
+    }
+
+    markSaved() {
+      this.view.setSaveState("saved");
+      globalScope.clearTimeout(this.state.savedTimer);
+      this.state.savedTimer = globalScope.setTimeout(() => this.view.setSaveState("idle"), 1800);
+    }
+
+    // ---- Profiles -------------------------------------------------------
+
     async handleCreateProfile() {
+      await this.flushSave();
       this.closeAllPickers();
       this.clearDeleteConfirmation();
-      this.applyFormStateToSettings();
 
       const newProfile = ProfileDomainService.createEmptyProfileRecord(this.state.settings.profiles);
-      this.state.settings.profiles = [newProfile, ...this.state.settings.profiles];
+      this.state.settings.profiles = [...this.state.settings.profiles, newProfile];
       this.state.settings.activeProfileId = newProfile.id;
 
       await this.persistSettings();
       this.render();
       this.view.focusProfileName();
-      this.setStatus("새 프로필을 만들었습니다. 필요한 정보를 입력한 뒤 저장하세요.");
+      this.setStatus(`${withParticle(newProfile.name, "을/를")} 만들었어요`, "success");
     }
 
     async handleDeleteProfile() {
@@ -77,79 +127,63 @@
         return;
       }
 
-      this.clearDeleteConfirmation(true);
+      globalScope.clearTimeout(this.state.saveTimer);
+      this.state.dirty = false;
+      this.clearDeleteConfirmation();
       this.syncGlobalSettingsFromView();
 
-      const activeProfileIndex = this.state.settings.profiles.findIndex((profile) => profile.id === activeProfile.id);
-      const remainingProfiles = this.state.settings.profiles.filter((profile) => profile.id !== activeProfile.id);
-      const nextActiveProfile = remainingProfiles.length > 0
-        ? remainingProfiles[Math.min(activeProfileIndex, remainingProfiles.length - 1)]
-        : null;
+      const index = this.state.settings.profiles.findIndex((profile) => profile.id === activeProfile.id);
+      const remaining = this.state.settings.profiles.filter((profile) => profile.id !== activeProfile.id);
+      const next = remaining.length ? remaining[Math.min(index, remaining.length - 1)] : null;
 
-      this.state.settings.profiles = remainingProfiles;
-      this.state.settings.activeProfileId = nextActiveProfile?.id || "";
+      this.state.settings.profiles = remaining;
+      this.state.settings.activeProfileId = next?.id || "";
 
       await this.persistSettings();
       this.render();
-      this.setStatus(
-        nextActiveProfile
-          ? "프로필을 삭제했습니다."
-          : "프로필을 모두 삭제했습니다. 새 프로필을 추가해 다시 사용할 수 있습니다."
-      );
+      this.setStatus(next ? `${withParticle(activeProfile.name, "을/를")} 삭제했어요` : "모든 프로필을 삭제했어요", "success");
+      void this.refreshPageStatus();
     }
 
     handlePickerToggle(key, event) {
       event.preventDefault();
-
       if (this.state.openPickerKey === key) {
         this.closePicker(key);
         return;
       }
-
       this.openPicker(key);
     }
 
     async handleProfilePickerClick(event) {
-      const targetOption = event.target.closest("button[data-profile-id]");
-      if (!targetOption) {
+      const option = event.target.closest("button[data-profile-id]");
+      if (!option) {
         return;
       }
 
-      const targetProfileId = targetOption.dataset.profileId;
-      if (!targetProfileId || targetProfileId === this.state.settings.activeProfileId) {
-        this.closePicker("profile");
+      const targetId = option.dataset.profileId;
+      this.closePicker("profile");
+      this.view.focusPickerTrigger("profile");
+      if (!targetId || targetId === this.state.settings.activeProfileId) {
         return;
       }
 
-      this.closeAllPickers();
+      await this.flushSave();
       this.clearDeleteConfirmation();
-      this.applyFormStateToSettings();
-      this.state.settings.activeProfileId = targetProfileId;
+      this.state.settings.activeProfileId = targetId;
       await this.persistSettings();
       this.render();
-      this.setStatus("선택한 프로필로 전환했습니다.");
-    }
-
-    handleSelectPickerClick(key, event) {
-      const targetOption = event.target.closest("button[data-value]");
-      if (!targetOption) {
-        return;
-      }
-
-      this.view.setSelectValue(key, targetOption.dataset.value || "");
-      this.view.renderSelectPicker(key);
-      this.closePicker(key);
+      const active = ProfileDomainService.getActiveProfile(this.state.settings);
+      this.setStatus(`${withParticle(active?.name || "프로필", "으로/로")} 전환했어요`, "success");
+      void this.refreshPageStatus();
     }
 
     handleDocumentPointerDown(event) {
       if (!this.state.openPickerKey) {
         return;
       }
-
       if (this.view.containsPickerTarget(this.state.openPickerKey, event.target)) {
         return;
       }
-
       this.closeAllPickers();
     }
 
@@ -157,21 +191,19 @@
       if (event.key !== "Escape" || !this.state.openPickerKey) {
         return;
       }
-
-      const activeKey = this.state.openPickerKey;
+      const key = this.state.openPickerKey;
+      event.preventDefault();
       this.closeAllPickers();
-      this.view.focusPickerTrigger(activeKey);
+      this.view.focusPickerTrigger(key);
     }
 
     openPicker(key) {
       if (this.view.isPickerDisabled(key)) {
         return;
       }
-
       this.closeAllPickers(key);
       this.state.openPickerKey = key;
       this.view.setPickerOpenState(key, true);
-      this.view.updatePickerPlacement(key);
     }
 
     closePicker(key) {
@@ -183,30 +215,130 @@
 
     closeAllPickers(exceptKey = "") {
       Object.keys(this.view.pickerConfigs).forEach((key) => {
-        if (key === exceptKey) {
-          return;
+        if (key !== exceptKey) {
+          this.closePicker(key);
         }
-
-        this.closePicker(key);
       });
     }
 
+    // ---- Current page ---------------------------------------------------
+
+    async refreshPageStatus() {
+      const bridge = this.pageBridge;
+      if (!bridge || !globalScope.chrome?.tabs) {
+        this.renderPage({ state: "unsupported", title: "미리보기 모드", meta: "확장 프로그램에서 열면 페이지 상태가 보여요" });
+        return;
+      }
+
+      const tab = await bridge.getActiveTab();
+      this.state.tab = tab;
+      const info = bridge.describeTab(tab);
+      if (!tab || !info.supported) {
+        this.renderPage({
+          state: "unsupported",
+          title: "이 페이지에서는 쓸 수 없어요",
+          meta: info.host ? `${info.host} · 브라우저 보호 페이지` : "웹 페이지에서 열어 주세요"
+        });
+        return;
+      }
+
+      try {
+        const result = await bridge.probe(tab.id);
+        this.state.page.host = info.host;
+        if (!result.alive) {
+          this.renderPage({
+            state: "offline",
+            title: "연결이 끊겼어요",
+            meta: "새로고침 없이 다시 연결할 수 있어요",
+            action: "다시 연결"
+          });
+          return;
+        }
+
+        if (!ProfileDomainService.getActiveProfile(this.state.settings)) {
+          this.renderPage({ state: "empty", title: "프로필을 먼저 입력해 주세요", meta: info.host });
+          return;
+        }
+
+        if (result.count > 0) {
+          this.renderPage({
+            state: "ready",
+            title: `입력할 수 있는 칸 ${result.count}개`,
+            meta: info.host,
+            action: "모두 채우기"
+          });
+          return;
+        }
+
+        this.renderPage({ state: "empty", title: "연결됨 · 채울 칸이 아직 없어요", meta: `${info.host} · 입력칸을 누르면 추천이 떠요` });
+      } catch {
+        this.renderPage({
+          state: info.host === "로컬 파일" ? "offline" : "unsupported",
+          title: info.host === "로컬 파일" ? "파일 접근 권한이 필요해요" : "이 페이지에 접근할 수 없어요",
+          meta: info.host === "로컬 파일" ? "확장 프로그램 세부정보 → 파일 URL 액세스 허용" : info.host
+        });
+      }
+    }
+
+    async handlePageAction() {
+      const tab = this.state.tab;
+      const page = this.state.page;
+      if (!tab || !this.pageBridge) {
+        return;
+      }
+
+      if (page.state === "offline") {
+        this.renderPage({ ...page, busy: true, title: "연결하는 중" });
+        try {
+          await this.pageBridge.reconnect(tab.id);
+          this.setStatus("다시 연결했어요", "success");
+        } catch {
+          this.setStatus("이 페이지는 새로고침이 필요해요", "warning");
+        }
+        await this.refreshPageStatus();
+        return;
+      }
+
+      if (page.state === "ready") {
+        await this.flushSave();
+        this.renderPage({ ...page, busy: true });
+        try {
+          const filled = await this.pageBridge.fillPage(tab.id);
+          this.renderPage({
+            state: "done",
+            title: filled > 0 ? `${filled}칸을 채웠어요` : "채울 빈칸이 없어요",
+            meta: "제출 전에 내용을 확인해 주세요"
+          });
+        } catch {
+          this.setStatus("이 페이지에서는 채울 수 없어요", "warning");
+          await this.refreshPageStatus();
+        }
+      }
+    }
+
+    renderPage(page) {
+      this.state.page = { ...this.state.page, ...page };
+      this.view.renderPageStatus({ action: "", busy: false, ...page });
+    }
+
+    // ---- Settings model -------------------------------------------------
+
     syncGlobalSettingsFromView() {
-      const nextGlobalSettings = this.view.readGlobalSettings();
-      this.state.settings.enableSuggestions = nextGlobalSettings.enableSuggestions;
-      this.state.settings.autoAgreeTerms = nextGlobalSettings.autoAgreeTerms;
+      const next = this.view.readGlobalSettings();
+      this.state.settings.enableSuggestions = next.enableSuggestions;
+      this.state.settings.autoAgreeTerms = next.autoAgreeTerms;
     }
 
     applyFormStateToSettings({ createIfMissing = false } = {}) {
       this.syncGlobalSettingsFromView();
 
       let activeProfile = ProfileDomainService.getActiveProfile(this.state.settings);
+      const formValues = this.view.readProfileForm();
       if (!activeProfile) {
         if (!createIfMissing) {
           return null;
         }
 
-        const formValues = this.view.readProfileForm();
         activeProfile = ProfileDomainService.createEmptyProfileRecord(
           this.state.settings.profiles,
           ProfileDomainService.sanitizeProfileName(formValues.profileName)
@@ -216,7 +348,6 @@
         this.state.settings.activeProfileId = activeProfile.id;
       }
 
-      const formValues = this.view.readProfileForm();
       const nextProfile = {
         ...activeProfile,
         name: ProfileDomainService.sanitizeProfileName(formValues.profileName)
@@ -237,14 +368,9 @@
         })
       };
 
-      if (this.state.settings.profiles.some((profile) => profile.id === nextProfile.id)) {
-        this.state.settings.profiles = this.state.settings.profiles.map((profile) => {
-          return profile.id === nextProfile.id ? nextProfile : profile;
-        });
-      } else {
-        this.state.settings.profiles = [...this.state.settings.profiles, nextProfile];
-      }
-
+      this.state.settings.profiles = this.state.settings.profiles.some((profile) => profile.id === nextProfile.id)
+        ? this.state.settings.profiles.map((profile) => (profile.id === nextProfile.id ? nextProfile : profile))
+        : [...this.state.settings.profiles, nextProfile];
       this.state.settings.activeProfileId = nextProfile.id;
       return nextProfile;
     }
@@ -255,38 +381,27 @@
     }
 
     setStatus(message, tone = "idle") {
-      window.clearTimeout(this.state.statusTimer);
       this.view.setStatus(message, tone);
-
-      if (tone === "success") {
-        this.state.statusTimer = window.setTimeout(() => {
-          this.view.setStatus(DEFAULT_STATUS_MESSAGE, "idle");
-        }, 2200);
-      }
     }
 
     armDeleteConfirmation(activeProfile) {
-      window.clearTimeout(this.state.deleteConfirmTimer);
+      globalScope.clearTimeout(this.state.deleteConfirmTimer);
       this.state.deleteArmedProfileId = activeProfile.id;
       this.view.syncDeleteButton(activeProfile, this.state.deleteArmedProfileId);
-      this.setStatus(`"${activeProfile.name}" 프로필을 삭제하려면 삭제 버튼을 한 번 더 눌러주세요.`, "warning");
-
-      this.state.deleteConfirmTimer = window.setTimeout(() => {
-        this.clearDeleteConfirmation();
-      }, 2400);
+      this.state.deleteConfirmTimer = globalScope.setTimeout(() => this.clearDeleteConfirmation(), 3000);
     }
 
-    clearDeleteConfirmation(preserveStatus = false) {
-      window.clearTimeout(this.state.deleteConfirmTimer);
+    clearDeleteConfirmation() {
+      globalScope.clearTimeout(this.state.deleteConfirmTimer);
       this.state.deleteConfirmTimer = null;
-      this.state.deleteArmedProfileId = "";
-      this.view.syncDeleteButton(ProfileDomainService.getActiveProfile(this.state.settings), this.state.deleteArmedProfileId);
-
-      if (!preserveStatus && this.view.refs.status.dataset.state === "warning") {
-        this.view.setStatus(DEFAULT_STATUS_MESSAGE, "idle");
+      if (!this.state.deleteArmedProfileId) {
+        return;
       }
+      this.state.deleteArmedProfileId = "";
+      this.view.syncDeleteButton(ProfileDomainService.getActiveProfile(this.state.settings), "");
     }
   }
 
+  PopupApp.withParticle = withParticle;
   PopupApp.PopupController = PopupController;
 })(globalThis);

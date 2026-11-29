@@ -6,8 +6,32 @@
   } = ContentApp;
 
   async function loadSettings() {
-    const stored = await chrome.storage.local.get(STORAGE_KEY);
-    return normalizeSettings(stored[STORAGE_KEY]);
+    try {
+      const storageArea = globalScope.chrome?.storage?.local;
+      if (!storageArea?.get) {
+        return normalizeSettings(await requestSettingsFromBackground());
+      }
+
+      const stored = await storageArea.get(STORAGE_KEY);
+      return normalizeSettings(stored[STORAGE_KEY]);
+    } catch {
+      return normalizeSettings(await requestSettingsFromBackground());
+    }
+  }
+
+  async function requestSettingsFromBackground() {
+    try {
+      if (!globalScope.chrome?.runtime?.sendMessage) {
+        return null;
+      }
+
+      const response = await globalScope.chrome.runtime.sendMessage({
+        type: "profile-autofill:get-settings"
+      });
+      return response?.settings || null;
+    } catch {
+      return null;
+    }
   }
 
   function normalizeSettings(rawSettings) {
@@ -125,7 +149,37 @@
       return deriveResidentRegistrationDigit(profile);
     }
 
+    if (fieldType === "familyName" || fieldType === "givenName") {
+      return splitPersonName(profile.fullName)[fieldType] || "";
+    }
+
     return profile[fieldType] || "";
+  }
+
+  const KOREAN_COMPOUND_SURNAMES = ["남궁", "황보", "제갈", "사공", "선우", "서문", "독고", "동방", "어금", "망절"];
+
+  // ATS forms (Greenhouse, Lever, Workday...) ask for first/last name
+  // separately. Profiles store one full name, so split it predictably.
+  function splitPersonName(rawName) {
+    const name = toSafeText(rawName).replace(/\s+/g, " ").trim();
+    if (!name) {
+      return { familyName: "", givenName: "" };
+    }
+
+    const isHangul = /[가-힣]/.test(name);
+    const parts = name.split(" ");
+    if (parts.length > 1) {
+      return isHangul
+        ? { familyName: parts[0], givenName: parts.slice(1).join(" ") }
+        : { familyName: parts[parts.length - 1], givenName: parts.slice(0, -1).join(" ") };
+    }
+
+    if (isHangul && name.length >= 2) {
+      const surnameLength = name.length >= 3 && KOREAN_COMPOUND_SURNAMES.includes(name.slice(0, 2)) ? 2 : 1;
+      return { familyName: name.slice(0, surnameLength), givenName: name.slice(surnameLength) };
+    }
+
+    return { familyName: "", givenName: name };
   }
 
   function normalizePhoneNumber(rawValue) {
@@ -243,6 +297,7 @@
     toSafeText,
     normalizeProfile,
     getProfileValueForField,
+    splitPersonName,
     normalizePhoneNumber,
     normalizeBirthDate,
     normalizeBirthDateValueForElement,

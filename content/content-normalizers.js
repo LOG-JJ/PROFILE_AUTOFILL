@@ -1,10 +1,15 @@
 (function initContentNormalizers(globalScope) {
   const ContentApp = globalScope.ProfileAutofillContent || (globalScope.ProfileAutofillContent = {});
   const { KNOWN_PHONE_PREFIXES } = ContentApp;
+  const NON_PHONE_FIELD_HINT = /(?:name|birth|dob|resident|rrn|jumin|email|e-?mail|address|addr|postcode|zipcode|gender|carrier|captcha|verification|otp|이름|성명|생년월일|주민|성별|통신사|이메일|주소|우편|인증번호|보안문자)/i;
 
   function normalizeValueForField(fieldType, value, element = ContentApp.state.activeElement) {
     if (fieldType === "phone") {
       return normalizePhoneValueForElement(element, value);
+    }
+
+    if (fieldType === "email") {
+      return normalizeEmailValueForElement(element, value);
     }
 
     if (fieldType === "birthDate") {
@@ -46,7 +51,7 @@
       return digits;
     }
 
-    const segmentLengths = group.map((control, index) => estimatePhoneSegmentLength(control, index, group));
+    const segmentLengths = getPhoneSegmentLengths(group, digits);
     const consumedPrefix = segmentLengths
       .slice(0, targetIndex)
       .reduce((total, length) => total + Math.max(length, 0), 0);
@@ -64,7 +69,28 @@
       segment = segment.slice(0, targetLength);
     }
 
-    return segment || digits;
+    return segment;
+  }
+
+  function getPhoneSegmentLengths(group, digits) {
+    const lengths = group.map((control, index) => estimatePhoneSegmentLength(control, index, group));
+    if (group.length !== 3) {
+      return lengths;
+    }
+
+    const totalLength = digits.length;
+    if (lengths[0] <= 0) {
+      lengths[0] = 3;
+    }
+    if (lengths[2] <= 0) {
+      lengths[2] = 4;
+    }
+    const middleLength = totalLength - lengths[0] - lengths[2];
+    if (middleLength > 0) {
+      lengths[1] = middleLength;
+    }
+
+    return lengths;
   }
 
   function shouldUseSegmentedPhoneValue(element, group, digits) {
@@ -120,14 +146,116 @@
       return null;
     }
 
-    const controls = Array.from(scope.querySelectorAll("input, select"))
-      .filter((control) => ContentApp.isElementVisible(control) && isPhoneRelatedControl(control));
+    const visibleControls = Array.from(scope.querySelectorAll("input, select"))
+      .filter((control) => ContentApp.isElementVisible(control));
+    const eligibleControls = visibleControls.filter(isPhoneGroupControl);
+    // A phone label on a whole identity form does not make its name and birth
+    // inputs phone segments. In a mixed scope, only adjacent inputs explicitly
+    // identified as phone parts may be filled together.
+    const mixedScope = hasNonPhoneGroupContext(scope, eligibleControls);
+    const scopeText = [
+      scope.innerText || scope.textContent,
+      ...eligibleControls.flatMap((control) => [
+        control.name,
+        control.id,
+        control.placeholder,
+        control.getAttribute("aria-label")
+      ])
+    ].filter(Boolean).join(" ").toLowerCase();
+    const hasPhoneContext = /phone|mobile|tel|contact|휴대폰|휴대전화|전화|연락처|핸드폰/.test(scopeText);
+    const controls = hasPhoneContext && !mixedScope && eligibleControls.length >= 2 && eligibleControls.length <= 4
+      ? eligibleControls
+      : eligibleControls.filter((control) => isExplicitPhoneGroupControl(control));
 
-    if (!controls.includes(element)) {
+    if (!controls.includes(element) || controls.length < 2 || controls.length > 4) {
       return null;
     }
 
-    return controls;
+    if (mixedScope) {
+      const start = visibleControls.indexOf(controls[0]);
+      if (start < 0 || controls.some((control, index) => visibleControls[start + index] !== control)) {
+        return null;
+      }
+    }
+
+    return hasPhoneSegmentEvidence(scope, controls) ? controls : null;
+  }
+
+  function hasPhoneSegmentEvidence(scope, controls) {
+    const hints = controls.map((control) => [
+      control.name,
+      control.id,
+      control.placeholder,
+      control.getAttribute("aria-label")
+    ].filter(Boolean).join(" "));
+    if (hints.some((hint) => /confirm|confirmation|verify|retype|repeat|check|확인|재입력/i.test(hint))) {
+      return false;
+    }
+
+    const lengths = controls.map(getElementMaxLength);
+    const totalLength = lengths.reduce((total, length) => total + length, 0);
+    if (lengths.every((length) => length > 0 && length <= 8) && totalLength >= 9 && totalLength <= 13) {
+      return true;
+    }
+
+    if (controls.some((control) => control instanceof HTMLSelectElement && isPhonePrefixControl(control))) {
+      return true;
+    }
+
+    if (hints.every((hint) => /(?:phone|mobile|tel|contact|전화|번호).*(?:[1-4]|prefix|middle|tail|head|first|last|start|end)/i.test(hint))) {
+      return true;
+    }
+
+    const scopeText = scope.innerText || scope.textContent || "";
+    return controls.length >= 3 && /[-–][^-–]*[-–]/.test(scopeText);
+  }
+
+  function hasNonPhoneGroupContext(scope, controls) {
+    const context = [
+      scope.innerText || scope.textContent,
+      ...controls.flatMap((control) => [
+        control.name,
+        control.id,
+        control.placeholder,
+        control.getAttribute("aria-label"),
+        control.getAttribute("autocomplete")
+      ])
+    ].filter(Boolean).join(" ");
+
+    if (NON_PHONE_FIELD_HINT.test(context)) {
+      return true;
+    }
+
+    return controls.some((control) =>
+      control instanceof HTMLInputElement && ["date", "email"].includes(control.type)
+    );
+  }
+
+  function isPhoneGroupControl(control) {
+    if (control instanceof HTMLSelectElement) {
+      return isPhonePrefixControl(control);
+    }
+
+    if (!(control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement)) {
+      return false;
+    }
+
+    return !new Set(["hidden", "password", "file", "submit", "button", "checkbox", "radio", "reset"]).has(control.type);
+  }
+
+  function isExplicitPhoneGroupControl(control) {
+    if (control instanceof HTMLSelectElement) {
+      return isPhonePrefixControl(control);
+    }
+
+    const context = [
+      control.name,
+      control.id,
+      control.placeholder,
+      control.getAttribute("aria-label")
+    ].filter(Boolean).join(" ");
+    return !NON_PHONE_FIELD_HINT.test(context) &&
+      /phone|mobile|tel|contact|휴대폰|휴대전화|전화|연락처|핸드폰/i.test(context);
   }
 
   function findPhoneGroupScope(element) {
@@ -222,6 +350,137 @@
     return KNOWN_PHONE_PREFIXES.has(ContentApp.toSafeText(digits));
   }
 
+  function normalizeEmailValueForElement(element, rawValue) {
+    const email = ContentApp.toSafeText(rawValue).trim();
+    const atIndex = email.lastIndexOf("@");
+    if (atIndex <= 0 || atIndex === email.length - 1) {
+      return email;
+    }
+
+    const group = getEmailControlGroup(element);
+    if (!group || group.length <= 1) {
+      return email;
+    }
+
+    const localPart = email.slice(0, atIndex);
+    const domain = email.slice(atIndex + 1);
+    const targetIndex = group.indexOf(element);
+    if (targetIndex < 0) {
+      return email;
+    }
+
+    if (group.length === 2) {
+      return targetIndex === 0
+        ? localPart
+        : normalizeEmailDomainControlValue(element, domain);
+    }
+
+    const dotIndex = domain.lastIndexOf(".");
+    const domainName = dotIndex > 0 ? domain.slice(0, dotIndex) : domain;
+    const topLevelDomain = dotIndex > 0 ? domain.slice(dotIndex + 1) : "";
+    return [localPart, domainName, topLevelDomain][targetIndex] ?? email;
+  }
+
+  function normalizeEmailDomainControlValue(element, domain) {
+    if (!(element instanceof HTMLSelectElement)) {
+      return domain;
+    }
+
+    const normalizedDomain = ContentApp.normalizeLooseToken(domain);
+    const option = Array.from(element.options).find((candidate) => {
+      const optionText = ContentApp.normalizeLooseToken(`${candidate.value || ""} ${candidate.textContent || ""}`);
+      return optionText === normalizedDomain || optionText.includes(normalizedDomain);
+    });
+    return option ? option.value : element.value;
+  }
+
+  function getEmailControlGroup(element) {
+    let current = element?.parentElement;
+    let depth = 0;
+
+    while (current && current !== document.body && depth < 6) {
+      const controls = Array.from(current.querySelectorAll("input, select"))
+        .filter((control) => ContentApp.isElementVisible(control) && isEmailGroupControl(control));
+      const context = [
+        current.innerText || current.textContent,
+        ...controls.flatMap((control) => [
+          control.name,
+          control.id,
+          control.placeholder,
+          control.getAttribute("aria-label")
+        ])
+      ].filter(Boolean).join(" ").toLowerCase();
+      const hasEmailContext = /email|e-mail|mail|이메일|메일/.test(context);
+      const hasSplitHint = context.includes("@") || controls.some((control) => {
+        return /(?:email|e-?mail|mail).*(?:1|2|3|id|local|domain|host|tld)|(?:domain|host|tld)/i.test([
+          control.name,
+          control.id,
+          control.placeholder,
+          control.getAttribute("aria-label")
+        ].filter(Boolean).join(" "));
+      });
+
+      if (controls.includes(element) && controls.length >= 2 && controls.length <= 4 && hasEmailContext && hasSplitHint) {
+        const textControls = controls.filter((control) => !(control instanceof HTMLSelectElement));
+        const domainSelect = controls.find((control) => control instanceof HTMLSelectElement && isEmailDomainSelect(control));
+
+        if (textControls.length >= 2) {
+          const group = textControls.slice(0, 3);
+          return group.includes(element) ? group : null;
+        }
+
+        if (textControls.length === 1 && domainSelect) {
+          const group = [textControls[0], domainSelect];
+          return group.includes(element) ? group : null;
+        }
+      }
+
+      current = current.parentElement;
+      depth += 1;
+    }
+
+    return null;
+  }
+
+  function isEmailGroupControl(control) {
+    if (control instanceof HTMLSelectElement) {
+      return isEmailDomainSelect(control);
+    }
+
+    if (!(control instanceof HTMLInputElement)) {
+      return false;
+    }
+
+    return !new Set(["hidden", "password", "file", "submit", "button", "checkbox", "radio", "reset"]).has(control.type);
+  }
+
+  function isEmailDomainSelect(control) {
+    if (!(control instanceof HTMLSelectElement)) {
+      return false;
+    }
+
+    return Array.from(control.options).some((option) => {
+      return /[a-z0-9-]+\.[a-z]{2,}/i.test(`${option.value || ""} ${option.textContent || ""}`);
+    });
+  }
+
+  function getSegmentedFieldGroup(element, fieldType, rawValue = "") {
+    if (fieldType === "phone") {
+      const group = getPhoneControlGroup(element);
+      const digits = ContentApp.normalizePhoneNumber(rawValue);
+      return group && group.length > 1 && shouldUseSegmentedPhoneValue(element, group, digits)
+        ? group
+        : null;
+    }
+
+    if (fieldType === "email") {
+      const group = getEmailControlGroup(element);
+      return group && group.length > 1 ? group : null;
+    }
+
+    return null;
+  }
+
   function getElementMaxLength(element) {
     if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
       return 0;
@@ -237,6 +496,10 @@
 
     if (fieldType === "phone") {
       return normalizePhoneValueForElement(element, value);
+    }
+
+    if (fieldType === "email") {
+      return normalizeEmailValueForElement(element, value);
     }
 
     if (fieldType === "birthDate") {
@@ -391,6 +654,7 @@
   Object.assign(ContentApp, {
     normalizeValueForField,
     normalizePhoneValueForElement,
+    getPhoneSegmentLengths,
     shouldUseSegmentedPhoneValue,
     getPhoneControlGroup,
     findPhoneGroupScope,
@@ -398,6 +662,11 @@
     isPhonePrefixControl,
     estimatePhoneSegmentLength,
     isKnownPhonePrefixDigits,
+    normalizeEmailValueForElement,
+    getEmailControlGroup,
+    isEmailGroupControl,
+    isEmailDomainSelect,
+    getSegmentedFieldGroup,
     getElementMaxLength,
     normalizeElementValue,
     hasMeaningfulSelectValue,

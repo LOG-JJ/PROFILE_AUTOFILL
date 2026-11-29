@@ -30,14 +30,6 @@
     return element instanceof HTMLSelectElement;
   }
 
-  function isOverlayElement(element) {
-    return Boolean(
-      state.overlayRoot &&
-      element instanceof Node &&
-      state.overlayRoot.contains(element)
-    );
-  }
-
   function refreshSuggestion(element) {
     if (!state.settings?.enableSuggestions) {
       ContentApp.hideOverlay();
@@ -55,12 +47,8 @@
     }
 
     const suggestion = inferSuggestion(element, state.settings.profile);
-    if (!suggestion) {
-      ContentApp.hideOverlay();
-      return;
-    }
 
-    if (shouldSuppressOverlayForSuggestion(element, suggestion)) {
+    if (!suggestion) {
       ContentApp.hideOverlay();
       return;
     }
@@ -69,20 +57,17 @@
     ContentApp.renderOverlay(suggestion, element);
   }
 
-  function shouldSuppressOverlayForSuggestion(element, suggestion) {
-    if (!(element instanceof HTMLSelectElement)) {
-      return false;
-    }
-
-    return suggestion.fieldType === "carrier" || suggestion.fieldType === "gender";
-  }
-
   function hasUserValue(element) {
     if (element instanceof HTMLSelectElement) {
       return ContentApp.hasMeaningfulSelectValue(element);
     }
 
-    return typeof element.value === "string" && element.value.trim().length > 0;
+    if (typeof element.value !== "string") {
+      return false;
+    }
+
+    const value = element.value.trim();
+    return value.length > 0 && !isPlaceholderLikeValue(element, value);
   }
 
   function inferSuggestion(element, profile) {
@@ -90,13 +75,18 @@
       return null;
     }
 
+    if (isRecruiterAddressSearchInput(element)) {
+      const address = ContentApp.getProfileValueForField("addressLine1", profile);
+      return address
+        ? { ...buildSuggestion(element, "addressLine1", address), actionLabel: "주소 입력" }
+        : null;
+    }
+
     const autocompleteFieldType = getAutocompleteProfileFieldType(element);
     if (autocompleteFieldType) {
-      const fieldType = autocompleteFieldType;
-      const value = ContentApp.getProfileValueForField(fieldType, profile);
-      if (value) {
-        const relatedFields = inferRelatedFields(element.form || element.closest("form"), profile);
-        return buildSuggestion(element, fieldType, value, relatedFields);
+      const autocompleteValue = ContentApp.getProfileValueForField(autocompleteFieldType, profile);
+      if (autocompleteValue && !isIncompatibleNameScript(element, autocompleteFieldType, autocompleteValue)) {
+        return buildSuggestion(element, autocompleteFieldType, autocompleteValue);
       }
     }
 
@@ -106,12 +96,90 @@
     }
 
     const value = ContentApp.getProfileValueForField(fieldType, profile);
-    if (!value) {
+    if (!value || isIncompatibleNameScript(element, fieldType, value)) {
       return null;
     }
 
-    const relatedFields = inferRelatedFields(element.form || element.closest("form"), profile);
-    return buildSuggestion(element, fieldType, value, relatedFields);
+    return buildSuggestion(element, fieldType, value);
+  }
+
+  const NAME_FIELD_TYPES = new Set(["fullName", "familyName", "givenName"]);
+
+  // "영문 이름" / "한자 성명" fields must not receive a Hangul name.
+  function isIncompatibleNameScript(element, fieldType, value) {
+    if (!NAME_FIELD_TYPES.has(fieldType)) {
+      return false;
+    }
+
+    const hint = ContentApp.normalizeLooseToken(getOwnHintText(element));
+    if (/(한자|hanja|漢字|chinese)/.test(hint)) {
+      return true;
+    }
+
+    const hasHangul = /[가-힣]/.test(ContentApp.toSafeText(value));
+    return hasHangul && /(영문|영어|english|roman|passport|여권)/.test(hint);
+  }
+
+  // Text that belongs to this field only: its attributes, its label and the
+  // short caption of the block that holds nothing but this control.
+  function getOwnHintText(element) {
+    const label = readLabelText(element);
+    return [
+      element.name,
+      element.id,
+      element.placeholder,
+      element.getAttribute?.("aria-label"),
+      element.getAttribute?.("title"),
+      label,
+      label ? "" : readNearbyText(element).slice(0, 40)
+    ].filter(Boolean).join(" ");
+  }
+
+  const OTHER_PARTY_HINT = /(보호자|부모|가족|배우자|추천인|추천자|소개자|비상|긴급|emergency|guardian|parent|referr|recommend|reference|spouse|family|담당자|manager|supervisor|팩스|fax)/;
+  const NON_PERSON_NAME_HINT = /(학교|대학|고교|전공|학과|회사|직장|기관|자격|면허|시험|수상|대회|프로젝트|과정|교육|파일|닉네임|별명|부서|직무|직책|직급|업무|활동|단체|기업|상호|브랜드|제품|상품|서비스|도서|저서|논문|팀명|계좌|은행|예금주|school|univ|college|major|company|corp|employer|organi[sz]ation|project|cert|licen[cs]e|exam|award|course|file|nick|department|team|position|product|brand|book|paper|bank|account|holder)/;
+  const WORK_CONTACT_HINT = /(회사|직장|사무실|근무지|office|business|workplace|company)/;
+
+  // Application forms ask for many "names", phones and addresses that do not
+  // belong to the applicant (school, employer, guardian, referrer...).
+  function isForeignProfileField(element, fieldType) {
+    const hint = ContentApp.normalizeLooseToken(getOwnHintText(element));
+    if (!hint) {
+      return false;
+    }
+
+    if (["fullName", "familyName", "givenName", "phone", "email", "birthDate", "addressLine1", "addressLine2", "postalCode"].includes(fieldType) &&
+        OTHER_PARTY_HINT.test(hint.replace(/familyname/g, ""))) {
+      return true;
+    }
+
+    if (NAME_FIELD_TYPES.has(fieldType)) {
+      return NON_PERSON_NAME_HINT.test(hint.replace(/(username|usernm|fullname|realname)/g, ""));
+    }
+
+    if (["phone", "addressLine1", "addressLine2", "postalCode"].includes(fieldType)) {
+      return WORK_CONTACT_HINT.test(hint);
+    }
+
+    return false;
+  }
+
+  function isSiteSearchInput(element) {
+    if (!(element instanceof HTMLInputElement)) {
+      return false;
+    }
+
+    if (element.type === "search" || element.getAttribute("role") === "searchbox") {
+      return true;
+    }
+
+    const own = ContentApp.normalizeLooseToken([
+      element.name,
+      element.id,
+      element.placeholder,
+      element.getAttribute("aria-label"),
+      element.getAttribute("title")
+    ].filter(Boolean).join(" "));
+    return /(search|keyword|query|검색)/.test(own) && !/(주소|address|addr|우편|postcode|zip)/.test(own);
   }
 
   function inferFieldType(element) {
@@ -121,7 +189,19 @@
 
     const explicitFieldType = inferSpecialFieldType(element);
     if (explicitFieldType) {
-      return explicitFieldType;
+      if (isSiteSpecificFieldType(element)) {
+        return explicitFieldType;
+      }
+
+      if (isForeignProfileField(element, explicitFieldType)) {
+        return null;
+      }
+
+      return adjustSplitNameFieldType(element, explicitFieldType);
+    }
+
+    if (isSiteSearchInput(element)) {
+      return null;
     }
 
     const tokens = collectTokens(element);
@@ -142,17 +222,50 @@
 
     applyTypeWeights(element, scores);
 
-    const best = Object.entries(scores)
-      .filter(([, score]) => score > 0)
-      .sort((left, right) => right[1] - left[1])[0];
+    const ranked = Object.entries(scores)
+      .filter(([, score]) => score >= 10)
+      .sort((left, right) => right[1] - left[1]);
 
-    if (!best) {
-      return null;
+    for (const [fieldType] of ranked) {
+      if (isForeignProfileField(element, fieldType)) {
+        // "회사명" scores for both name and company; drop only the wrong one.
+        continue;
+      }
+
+      return adjustSplitNameFieldType(element, fieldType);
     }
 
-    const [fieldType, score] = best;
-    if (score < 10) {
-      return null;
+    return null;
+  }
+
+  function isSiteSpecificFieldType(element) {
+    return Boolean(
+      isRecruiterAddressSearchInput(element) ||
+      inferNiceCheckplusFieldType(element) ||
+      inferRecruiterApplicantFieldType(element) ||
+      inferOmniOneFieldType(element) ||
+      inferKmcSimpleCertFieldType(element)
+    );
+  }
+
+  // Korean forms sometimes split "성" and "이름" into two inputs. The "이름"
+  // input then only wants the given name.
+  function adjustSplitNameFieldType(element, fieldType) {
+    if (fieldType !== "fullName") {
+      return fieldType;
+    }
+
+    let current = element.parentElement;
+    for (let depth = 0; current && current !== document.body && depth < 6; depth += 1) {
+      const controls = Array.from(current.querySelectorAll("input, textarea"))
+        .filter((control) => control !== element && control.type !== "hidden");
+      if (controls.length > 0) {
+        if (controls.length <= 3 && controls.some((control) => inferDirectProfileFieldType(control) === "familyName")) {
+          return "givenName";
+        }
+        return fieldType;
+      }
+      current = current.parentElement;
     }
 
     return fieldType;
@@ -190,6 +303,7 @@
     addText(element.dataset?.label);
     addText(element.dataset?.field);
     addText(element.dataset?.testid);
+    addText(readPlaceholderLikeValue(element));
     addText(readLabelText(element));
     addText(readNearbyText(element));
     addText(readTableRowText(element));
@@ -237,7 +351,139 @@
       return true;
     }
 
+    if (inferNiceCheckplusFieldType(element)) {
+      return false;
+    }
+
+    if (isRecruiterAddressSearchInput(element) ||
+        inferRecruiterApplicantFieldType(element) || inferRecruitmentApplicationFieldType(element)) {
+      return false;
+    }
+
     return isLoginCredentialContext(element);
+  }
+
+  function isRecruiterHost() {
+    const host = ContentApp.toSafeText(globalScope.location?.hostname).toLowerCase();
+    return ["recruiter.co.kr", "recruitment.kr"].some(domain => host === domain || host.endsWith(`.${domain}`));
+  }
+
+  // Recruiter applicant pages collect profile fields beside login or password
+  // fields. Keep the exception to this platform, route family, and field names.
+  function inferRecruiterApplicantFieldType(element) {
+    const path = ContentApp.toSafeText(globalScope.location?.pathname);
+    if (!isRecruiterHost() ||
+        !/^(?:\/v1\/applicant\/(?:write|modify)-resume\/login|\/app\/applicant\/(?:writeResume|modifyResume))\/?$/.test(path) ||
+        !(element instanceof HTMLInputElement) ||
+        !isFillableElement(element)) {
+      return null;
+    }
+
+    if (element.name === "email" && ["text", "email"].includes(element.type)) {
+      return "email";
+    }
+
+    if (element.name === "name" && element.type === "text") {
+      return "fullName";
+    }
+
+    if (element.name === "phone" && ["text", "tel"].includes(element.type)) {
+      return "phone";
+    }
+
+    return null;
+  }
+
+  // Prefer the field's own semantics over text from adjacent questions.
+  function inferDirectProfileFieldType(element) {
+    const normalize = value => ContentApp.toSafeText(value).toLowerCase()
+      .replace(/[\s_\-.*:：()[\]]/g, "").replace(/필수|required/g, "");
+    const hints = [readLabelText(element), element.getAttribute("aria-label"),
+      element.name, element.id, element.dataset?.field, element.dataset?.name,
+      element.getAttribute("data-automation-id")].map(normalize).filter(Boolean);
+    const rules = [
+      ["email", /^(?:(?:applicant|candidate|user|personal)?e?mail(?:address)?|이메일(?:주소)?|전자우편|메일(?:주소)?)$/],
+      ["phone", /^(?:(?:applicant|candidate|user)?(?:phone|mobile|cellphone|tel)(?:number|no|num)?|(?:mobile|cell)phone(?:number)?|휴대폰(?:번호)?|휴대전화(?:번호)?|핸드폰(?:번호)?|연락처|전화번호|휴대폰연락처)$/],
+      ["givenName", /^(?:first|given|fore)name$|^fname$|^firstnm$/],
+      ["familyName", /^(?:last|family|sur)name$|^lname$|^lastnm$|^성$/],
+      ["fullName", /^(?:(?:applicant|candidate|user|full|real|korean|kor)?name|(?:applicant|user|kor|cust)nm|지원자(?:명|이름|성명)?|성명(?:한글|국문)?|(?:한글|국문)(?:성명|이름)|이름|성명|성함)$/],
+      ["birthDate", /^(?:birth(?:day|date|ymd)?|dateofbirth|dob|생년월일)$/],
+      ["postalCode", /^(?:zip(?:code)?|post(?:al)?code|우편번호)$/],
+      ["addressLine2", /^(?:address(?:line)?2|detailaddress|addrdetail|상세주소)$/],
+      ["addressLine1", /^(?:address(?:line)?1?|addr|주소|현주소|거주지주소)$/]
+    ];
+    for (const hint of hints) {
+      const match = rules.find(([, pattern]) => pattern.test(hint));
+      if (match) return match[0];
+    }
+    return null;
+  }
+
+  // Korean job boards, Korean ATS products and global ATS products. The list is
+  // used to relax the login-form exclusion, never to enable filling by itself.
+  const RECRUITING_HOSTS = [
+    "greetinghr.com", "ninehire.com", "ninehire.site", "saramin.co.kr", "jobkorea.co.kr",
+    "incruit.com", "recruiter.co.kr", "recruitment.kr", "jobda.im", "wanted.co.kr",
+    "rememberapp.co.kr", "programmers.co.kr", "jobplanet.co.kr", "catch.co.kr",
+    "rocketpunch.com", "linkareer.com", "jobaba.net", "work24.go.kr", "work.go.kr",
+    "alba.co.kr", "albamon.com", "career.co.kr", "peoplenjob.com", "flex.team",
+    "greenhouse.io", "lever.co", "ashbyhq.com", "myworkdayjobs.com", "smartrecruiters.com",
+    "workable.com", "recruitee.com", "teamtailor.com", "breezy.hr", "bamboohr.com",
+    "jobvite.com", "icims.com", "successfactors.com", "taleo.net", "oraclecloud.com"
+  ];
+
+  function isRecruitingPage() {
+    // Host match only: lookalike domains must keep the login exclusion.
+    const host = ContentApp.toSafeText(globalScope.location?.hostname).toLowerCase();
+    return RECRUITING_HOSTS.some((domain) => host === domain || host.endsWith(`.${domain}`));
+  }
+
+  const APPLICATION_ACTION_PATTERN = /지원서\s*(?:작성|제출|수정|저장)|지원\s*(?:하기|완료|제출)|입사\s*지원|최종\s*제출|임시\s*저장|이력서\s*(?:저장|제출|등록)|submit\s*(?:your\s*)?application|apply\s*(?:now|for)|send\s*application/i;
+
+  function inferRecruitmentApplicationFieldType(element) {
+    if (!(element instanceof HTMLInputElement) || !isFillableElement(element)) return null;
+    if (!isRecruitingPage()) return null;
+    const route = ContentApp.toSafeText(globalScope.location?.pathname).toLowerCase();
+    if (/(?:login|signin|password|searchpwd|read-resume|admin)/.test(route)) return null;
+    const scope = findFillScope(element);
+    if (!scope) return null;
+    const actions = Array.from(scope.querySelectorAll("button, input[type='submit'], input[type='button'], [role='button']"));
+    if (!actions.some(control => APPLICATION_ACTION_PATTERN.test(getControlText(control)))) return null;
+    return inferDirectProfileFieldType(element);
+  }
+
+  // The area whose empty fields "fill all" may touch. React-based ATS pages
+  // (Ninehire, Wanted...) often have no <form>, so fall back to the dialog or
+  // the largest ancestor that still looks like one form.
+  function findFillScope(element) {
+    if (!(element instanceof Element)) {
+      return null;
+    }
+
+    const form = element.form || element.closest("form");
+    if (form) {
+      return form;
+    }
+
+    const dialog = element.closest("dialog, [role='dialog'], [aria-modal='true']");
+    if (dialog) {
+      return dialog;
+    }
+
+    // Stop before an ancestor that would pull in another form or a lot of
+    // unrelated controls (newsletter boxes, login widgets, other sections).
+    let best = element.parentElement;
+    let current = element.parentElement;
+    while (current && current !== document.body && current !== document.documentElement) {
+      if (current.querySelector("form, dialog[open]") ||
+          current.querySelectorAll("input, textarea, select").length > 120) {
+        break;
+      }
+      best = current;
+      current = current.parentElement;
+    }
+
+    return best;
   }
 
   function isSecurityCodeField(element) {
@@ -245,7 +491,33 @@
       return false;
     }
 
-    const context = ContentApp.normalizeLooseToken(getElementContextText(element));
+    const directContext = ContentApp.normalizeLooseToken([
+      element.name,
+      element.id,
+      element.placeholder,
+      element.getAttribute("aria-label"),
+      element.getAttribute("title")
+    ].filter(Boolean).join(" "));
+    if (/(otp|onetime|verificationcode|authcode|securitycode|captcha|보안문자|인증번호|인증코드|확인코드|승인번호|일회용)/.test(directContext)) {
+      return true;
+    }
+
+    // Shared form/step containers can include a sibling CAPTCHA. Only use
+    // labels and containers belonging to this input for security exclusions.
+    const nearbyText = getFieldContextContainers(element)
+      .filter((container) => {
+        const controls = Array.from(container.querySelectorAll("input, textarea, select"))
+          .filter((control) => control.type !== "hidden");
+        return controls.length === 1 && controls[0] === element;
+      })
+      .map((container) => readContainerText(container, 140))
+      .join(" ");
+    const context = ContentApp.normalizeLooseToken([
+      directContext,
+      readLabelText(element),
+      readReferencedText(element, "aria-describedby"),
+      nearbyText
+    ].filter(Boolean).join(" "));
     if (!context) {
       return false;
     }
@@ -393,6 +665,38 @@
   }
 
   function inferSpecialFieldType(element) {
+    if (isRecruiterAddressSearchInput(element)) {
+      return "addressLine1";
+    }
+
+    const niceCheckplusFieldType = inferNiceCheckplusFieldType(element);
+    if (niceCheckplusFieldType) {
+      return niceCheckplusFieldType;
+    }
+
+    const recruiterFieldType = inferRecruiterApplicantFieldType(element);
+    if (recruiterFieldType) {
+      return recruiterFieldType;
+    }
+
+    const omniOneFieldType = inferOmniOneFieldType(element);
+    if (omniOneFieldType) {
+      return omniOneFieldType;
+    }
+
+    const directFieldType = inferDirectProfileFieldType(element);
+    if (directFieldType) return directFieldType;
+
+    const placeholderValueFieldType = inferPlaceholderValueFieldType(element);
+    if (placeholderValueFieldType) {
+      return placeholderValueFieldType;
+    }
+
+    const kmcSimpleCertFieldType = inferKmcSimpleCertFieldType(element);
+    if (kmcSimpleCertFieldType) {
+      return kmcSimpleCertFieldType;
+    }
+
     if (isAddressDetailField(element)) {
       return "addressLine2";
     }
@@ -406,6 +710,242 @@
     }
 
     return null;
+  }
+
+  function inferNiceCheckplusFieldType(element) {
+    if (!isNiceCheckplusCertificationPage() ||
+        !(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) ||
+        !isFillableElement(element) ||
+        isSecurityCodeField(element)) {
+      return null;
+    }
+
+    const directContext = ContentApp.normalizeLooseToken([
+      element.name,
+      element.id,
+      element.placeholder,
+      element.getAttribute("aria-label"),
+      element.getAttribute("title"),
+      readLabelText(element)
+    ].filter(Boolean).join(" "));
+
+    if (/(captcha|captchano|securitycode|보안문자|인증번호|인증코드|승인번호|otp)/.test(directContext)) {
+      return null;
+    }
+
+    if (/(휴대폰|휴대전화|핸드폰|전화번호|mobileno|mobilephone|cellphone|phoneno|phone|telno)/.test(directContext)) {
+      return "phone";
+    }
+
+    if (/(생년월일|생년월일6자리|birthdate|birthday|birth|mynum1|jumin1|rrn1)/.test(directContext)) {
+      return "birthDate";
+    }
+
+    if (/(성별|주민번호뒤첫|주민등록번호뒤첫|gender|sex|mynum2|jumin2|rrn2)/.test(directContext)) {
+      return "residentRegistrationDigit";
+    }
+
+    if (/(^name$|성명|이름|고객명|명의자명|username|usernm|custnm|realname|fullname)/.test(directContext)) {
+      return "fullName";
+    }
+
+    const controls = getNiceCheckplusIdentityControls();
+    const index = controls.indexOf(element);
+    if (controls.length === 2) {
+      return ["fullName", "phone"][index] || null;
+    }
+
+    if (controls.length === 4) {
+      return ["fullName", "birthDate", "residentRegistrationDigit", "phone"][index] || null;
+    }
+
+    return null;
+  }
+
+  function isNiceCheckplusCertificationPage() {
+    const host = ContentApp.toSafeText(globalScope.location?.hostname).toLowerCase();
+    const path = ContentApp.toSafeText(globalScope.location?.pathname).toLowerCase();
+    return (host === "checkplus.co.kr" || host.endsWith(".checkplus.co.kr")) &&
+      /^\/cert\/mobilecert\/(?:push|sms)\/certification\/?$/.test(path);
+  }
+
+  function getNiceCheckplusIdentityControls() {
+    return Array.from(document.querySelectorAll("input, textarea"))
+      .filter((control) => isFillableElement(control) && ContentApp.isElementVisible(control))
+      .filter((control) => !isSecurityCodeField(control));
+  }
+
+  function inferOmniOneFieldType(element) {
+    if (!(element instanceof HTMLInputElement || element instanceof HTMLSelectElement)) {
+      return null;
+    }
+
+    const fieldId = ContentApp.toSafeText(element.getAttribute("data-id")).toLowerCase();
+    const fieldTypes = {
+      oacx_name: "fullName",
+      oacx_birth: "birthDate",
+      oacx_phone0: "carrier",
+      oacx_phone2: "phone"
+    };
+
+    return fieldTypes[fieldId] || null;
+  }
+
+  function inferPlaceholderValueFieldType(element) {
+    if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
+      return null;
+    }
+
+    // Example values are a strong signal when labels are missing.
+    const placeholder = ContentApp.toSafeText(element.placeholder).trim();
+    if (/^(?:\+?82[\s-]?)?0?1[016789][\s.-]?(?:\d{3,4}|[x*#0]{3,4})[\s.-]?(?:\d{4}|[x*#0]{4})$/i.test(placeholder)) {
+      return "phone";
+    }
+    if (/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(placeholder)) {
+      return "email";
+    }
+    if (/^(?:예[):.]?\s*)?(?:홍길동|김철수|김민수|이영희)$/.test(placeholder)) {
+      return "fullName";
+    }
+
+    const directContext = ContentApp.normalizeLooseToken([
+      element.placeholder,
+      element.getAttribute("aria-label"),
+      element.getAttribute("title"),
+      readLabelText(element),
+      readPlaceholderLikeValue(element)
+    ].filter(Boolean).join(" "));
+
+    if (/(휴대폰번호|휴대전화번호|핸드폰번호|전화번호|mobilephone|phonenumber|phone|tel)/.test(directContext)) {
+      return "phone";
+    }
+
+    if (/(^이름$|성명|성함|고객명|명의자명|본인명|realname|fullname|full name|name)/.test(directContext)) {
+      return "fullName";
+    }
+
+    return null;
+  }
+
+  function inferKmcSimpleCertFieldType(element) {
+    if (!isKmcSimpleCertPage()) {
+      return null;
+    }
+
+    if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
+      return null;
+    }
+
+    const directContext = ContentApp.normalizeLooseToken([
+      element.name,
+      element.id,
+      element.placeholder,
+      element.getAttribute("aria-label"),
+      element.getAttribute("title"),
+      readLabelText(element),
+      readPlaceholderLikeValue(element)
+    ].filter(Boolean).join(" "));
+
+    if (/(휴대폰번호|휴대전화번호|핸드폰번호|전화번호|mobilephone|phonenumber|phone|tel)/.test(directContext)) {
+      return "phone";
+    }
+
+    if (/(^이름$|성명|성함|고객명|명의자명|본인명|realname|fullname|name)/.test(directContext)) {
+      return "fullName";
+    }
+
+    const visibleInputs = getVisibleKmcSimpleCertInputs();
+    const inputIndex = visibleInputs.indexOf(element);
+    if (visibleInputs.length >= 2 && visibleInputs.length <= 4) {
+      if (inputIndex === 0) {
+        return "fullName";
+      }
+
+      if (inputIndex === 1) {
+        return "phone";
+      }
+    }
+
+    return null;
+  }
+
+  function isKmcSimpleCertPage() {
+    const host = ContentApp.toSafeText(globalScope.location?.hostname).toLowerCase();
+    const path = ContentApp.toSafeText(globalScope.location?.pathname).toLowerCase();
+    return (host === "kmcert.com" || host.endsWith(".kmcert.com")) &&
+      (/simplecert|kmcisapp/.test(path));
+  }
+
+  function getVisibleKmcSimpleCertInputs() {
+    return Array.from(document.querySelectorAll("input, textarea"))
+      .filter((control) => {
+        if (!isFillableElement(control) || !ContentApp.isElementVisible(control)) {
+          return false;
+        }
+
+        if (control instanceof HTMLInputElement) {
+          const allowedTypes = new Set(["", "text", "tel", "number", "search"]);
+          return allowedTypes.has(control.type);
+        }
+
+        return true;
+      });
+  }
+
+  function readPlaceholderLikeValue(element) {
+    if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
+      return "";
+    }
+
+    return isPlaceholderLikeValue(element) ? element.value.trim() : "";
+  }
+
+  function isPlaceholderLikeValue(element, explicitValue = null) {
+    if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
+      return false;
+    }
+
+    const value = ContentApp.toSafeText(explicitValue ?? element.value).trim();
+    if (!value) {
+      return false;
+    }
+
+    const normalizedValue = ContentApp.normalizeLooseToken(value);
+    if (!normalizedValue) {
+      return false;
+    }
+
+    const placeholder = ContentApp.normalizeLooseToken(element.placeholder);
+    if (placeholder && normalizedValue === placeholder) {
+      return true;
+    }
+
+    const placeholderTokens = new Set([
+      "이름",
+      "성명",
+      "성함",
+      "고객명",
+      "명의자명",
+      "본인명",
+      "휴대폰번호",
+      "휴대전화번호",
+      "핸드폰번호",
+      "전화번호",
+      "휴대폰",
+      "핸드폰",
+      "생년월일",
+      "주민등록번호",
+      "주민번호",
+      "이메일",
+      "메일주소",
+      "통신사",
+      "성별",
+      "인증번호",
+      "보안문자"
+    ]);
+
+    return placeholderTokens.has(normalizedValue) ||
+      /^(이름|성명|휴대폰번호|휴대전화번호|전화번호|생년월일|인증번호)(입력)?$/.test(normalizedValue);
   }
 
   function isAddressDetailField(element) {
@@ -442,6 +982,25 @@
     const hasAddressContext = /(address|addr|주소|배송지)/.test(normalized);
     const hasDetailContext = /(detail|suite|apt|unit|room|floor|상세|나머지|동호|호수|호실)/.test(normalized);
     return hasAddressContext && hasDetailContext;
+  }
+
+  function isRecruiterAddressSearchInput(element) {
+    if (!isRecruiterHost() || !(element instanceof HTMLInputElement) ||
+        !["text", "search"].includes(element.type) || !isFillableElement(element)) {
+      return false;
+    }
+
+    // Older forms use Postcodify or the Midas address widget. The current
+    // React dialog has no search name or ID, but uses a distinct example.
+    if (element.matches(".keyword") &&
+        element.closest(".postcodify_search_controls")?.querySelector("button.search_button")) {
+      return true;
+    }
+    if (element.matches("[data-address-input]") && element.closest(".midas-address-form")) {
+      return true;
+    }
+
+    return ContentApp.normalizeLooseToken(element.placeholder) === "예반포대로201국립중앙도서관삼성동25";
   }
 
   function isKnownAddressSearchInput(element) {
@@ -587,7 +1146,7 @@
     }
 
     if (element.id) {
-      const label = document.querySelector(`label[for="${CSS.escape(element.id)}"]`);
+      const label = getElementRootScope(element).querySelector(`label[for="${CSS.escape(element.id)}"]`);
       if (label) {
         addText(label.textContent?.trim() || "");
       }
@@ -602,6 +1161,10 @@
   function readNearbyText(element) {
     const fragments = [];
     for (const container of getFieldContextContainers(element)) {
+      const peers = Array.from(container.querySelectorAll("input, textarea, select"))
+        .filter(control => control.type !== "hidden");
+      // Shared sections mix labels of unrelated questions. Keep only local text.
+      if (peers.some(control => control !== element)) continue;
       const text = readContainerText(container, 140);
       if (text && !fragments.includes(text)) {
         fragments.push(text);
@@ -626,11 +1189,21 @@
     addContainer(element.closest("label"));
     addContainer(element.closest(".field, .form-field, .form-group, .input-group, .input, .row, .form-row, .control, .item, td, th, li"));
 
+    // Climb while the ancestor still belongs to this control alone. React ATS
+    // pages (Ninehire, Wanted...) nest the input 7-9 levels below its caption,
+    // so a fixed small depth misses the label entirely.
     let current = element.parentElement;
     let depth = 0;
-    while (current && current !== document.body && depth < 5) {
-      const controls = current.querySelectorAll("input, textarea, select, button").length;
-      if (controls <= 6 && !current.matches("form")) {
+    while (current && current !== document.body && current !== document.documentElement && depth < 14) {
+      const hasOtherControl = Array.from(current.querySelectorAll("input, textarea, select"))
+        .some((control) => control !== element && control.type !== "hidden");
+      if (hasOtherControl) {
+        break;
+      }
+
+      // Deep ancestors are only useful while they still look like one field
+      // block; a long text section is page content, not a caption.
+      if (!current.matches("form") && (depth < 5 || (current.textContent || "").trim().length <= 160)) {
         addContainer(current);
       }
 
@@ -640,6 +1213,11 @@
 
     addContainer(element.closest("tr"));
     return containers;
+  }
+
+  function getElementRootScope(element) {
+    const root = element?.getRootNode?.();
+    return root && (root.nodeType === 9 || root.nodeType === 11) ? root : document;
   }
 
   function readContainerText(container, maxLength = 160) {
@@ -680,11 +1258,12 @@
   }
 
   function readReferencedText(element, attributeName) {
+    const root = getElementRootScope(element);
     return ContentApp.toSafeText(element.getAttribute(attributeName))
       .split(/\s+/)
       .map((id) => id.trim())
       .filter(Boolean)
-      .map((id) => document.getElementById(id)?.textContent?.trim() || "")
+      .map((id) => (root.getElementById?.(id) || document.getElementById(id))?.textContent?.trim() || "")
       .filter(Boolean)
       .join(" ");
   }
@@ -802,20 +1381,28 @@
       .some((control) => control !== element && ContentApp.isElementVisible(control) && ContentApp.isPhonePrefixControl(control));
   }
 
+  // Collected lazily after the suggestion card is shown, so focusing a field
+  // in a 200-input résumé page never waits for the whole form to be scanned.
+  function collectFillAllFields(element, profile) {
+    return inferRelatedFields(findFillScope(element), profile);
+  }
+
   function inferRelatedFields(form, profile) {
     if (!form) {
       return [];
     }
 
     const elements = Array.from(form.querySelectorAll("input, textarea, select"))
-      .filter((element) => isFillableElement(element) && ContentApp.isElementVisible(element) && !hasUserValue(element) && !shouldIgnoreElement(element));
+      .filter((element) => isFillableElement(element))
+      .slice(0, 160)
+      .filter((element) => ContentApp.isElementVisible(element) && !hasUserValue(element) && !shouldIgnoreElement(element));
 
     const bestMatches = new Map();
 
     for (const element of elements) {
-      const fieldType = inferFieldType(element);
+      const fieldType = getAutocompleteProfileFieldType(element) || inferFieldType(element);
       const fieldValue = ContentApp.getProfileValueForField(fieldType, profile);
-      if (!fieldType || !fieldValue) {
+      if (!fieldType || !fieldValue || isIncompatibleNameScript(element, fieldType, fieldValue)) {
         continue;
       }
 
@@ -887,9 +1474,7 @@
 
   Object.assign(ContentApp, {
     isFillableElement,
-    isOverlayElement,
     refreshSuggestion,
-    shouldSuppressOverlayForSuggestion,
     hasUserValue,
     inferSuggestion,
     inferFieldType,
@@ -926,6 +1511,14 @@
     looksLikePhoneInput,
     hasPhonePrefixSibling,
     inferRelatedFields,
+    collectFillAllFields,
+    findFillScope,
+    isRecruitingPage,
+    isSiteSearchInput,
+    isForeignProfileField,
+    isIncompatibleNameScript,
+    getOwnHintText,
+    getElementRootScope,
     rankFieldCandidate,
     buildSuggestion
   });

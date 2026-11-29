@@ -8,7 +8,9 @@
     }
 
     state.mutationObserver = new MutationObserver(() => {
+      ContentApp.removeLegacyOverlayRoots?.();
       queueAutoAgree();
+      ContentApp.queueChoiceSuggestion?.();
     });
 
     state.mutationObserver.observe(document.documentElement, {

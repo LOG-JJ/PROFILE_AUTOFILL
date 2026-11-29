@@ -80,8 +80,55 @@
         font-weight: 700;
       }
 
+      .choice-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .choice-button {
+        width: 100%;
+        min-height: 86px;
+        border: 1px solid #d8d1c4;
+        background: #fff;
+        color: #1f2937;
+      }
+
       textarea {
         min-height: 120px;
+      }
+      .ats-demo {
+        display: grid;
+        gap: 14px;
+        margin-top: 20px;
+        padding: 24px;
+        border: 1px solid #ded7ca;
+        border-radius: 24px;
+        background: rgba(255, 255, 255, 0.82);
+      }
+
+      .ats-field input {
+        width: 100%;
+        box-sizing: border-box;
+        margin-top: 6px;
+      }
+
+      dialog {
+        width: min(420px, calc(100vw - 40px));
+        border: 0;
+        border-radius: 20px;
+        padding: 24px;
+      }
+
+      dialog::backdrop {
+        background: rgba(15, 23, 41, 0.45);
+      }
+
+      .dialog-form {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        box-shadow: none;
       }
     </style>
   </head>
@@ -103,6 +150,29 @@
         </div>
 
         <button type="submit">로그인</button>
+      </form>
+
+      <h2>버튼형 인증 UI - 통신사 선택</h2>
+      <section class="row" aria-label="이용중인 통신사를 선택해 주세요">
+        <p>저장된 통신사와 같은 카드 위에 선택 오버레이가 떠야 합니다.</p>
+        <div class="choice-grid">
+          <button type="button" class="choice-button">SKT</button>
+          <button type="button" class="choice-button">KT</button>
+          <button type="button" class="choice-button">LG U+</button>
+          <button type="button" class="choice-button">SKT 알뜰폰</button>
+          <button type="button" class="choice-button">KT 알뜰폰</button>
+          <button type="button" class="choice-button">LG U+ 알뜰폰</button>
+        </div>
+      </section>
+
+      <h2>KMC형 기본값 입력 UI</h2>
+      <form action="/kmcis/simpleCert_web_v5/kmcisApp01.jsp">
+        <div class="row">
+          <input id="kmcName" name="userName" value="이름">
+        </div>
+        <div class="row">
+          <input id="kmcPhone" name="phoneNo" value="휴대폰번호" inputmode="numeric">
+        </div>
       </form>
 
       <h2>일반 프로필 폼 - 추천 대상</h2>
@@ -193,6 +263,31 @@
           <textarea id="memo" name="memo" placeholder="이 칸은 자동완성 대상이 아닙니다."></textarea>
         </div>
       </form>
+
+      <h2>채용 지원서 - &lt;form&gt; 없는 React형 구조</h2>
+      <p>나인하이어처럼 라벨이 입력칸보다 8단계 위에 있고 name/id가 없는 구조입니다. 이름칸을 누르면 "빈 칸 한 번에 채우기"가 보여야 합니다.</p>
+      <div class="ats-demo">
+        <div class="ats-field"><div><div><div><div>이름</div></div></div></div><div><div><div><div><div><div><div><input type="text" placeholder="내용을 입력해 주세요." maxlength="50"></div></div></div></div></div></div></div></div>
+        <div class="ats-field"><div><div><div><div>이메일</div></div></div></div><div><div><div><div><div><div><div><input type="text" placeholder="example@domain.com" maxlength="100"></div></div></div></div></div></div></div></div>
+        <div class="ats-field"><div><div><div><div>연락처</div></div></div></div><div><div><div><div><div><div><div><input type="text" placeholder="01012345678" maxlength="20"></div></div></div></div></div></div></div></div>
+        <div class="ats-field"><div><div><div><div>학교명</div></div></div></div><div><div><div><div><div><div><div><input type="text" placeholder="내용을 입력해 주세요." maxlength="50"></div></div></div></div></div></div></div></div>
+        <button type="button" id="openApplyDialog">모달 지원서 열기</button>
+      </div>
+
+      <dialog id="applyDialog">
+        <form method="dialog" class="dialog-form">
+          <h2>지원서 작성 (모달)</h2>
+          <div class="row"><label for="dialogName">지원자 성명</label><input id="dialogName" name="applicantNm"></div>
+          <div class="row"><label for="dialogEmail">이메일 주소</label><input id="dialogEmail" name="candidateEmail" type="email"></div>
+          <div class="row"><label for="dialogPhone">휴대전화 번호</label><input id="dialogPhone" name="mobileNo" type="tel"></div>
+          <button>지원서 제출</button>
+        </form>
+      </dialog>
+      <script>
+        document.getElementById("openApplyDialog").addEventListener("click", () => {
+          document.getElementById("applyDialog").showModal();
+        });
+      </script>
     </main>
   </body>
 </html>

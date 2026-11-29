@@ -2,7 +2,7 @@
   const PopupApp = globalScope.ProfileAutofillPopup || (globalScope.ProfileAutofillPopup = {});
 
   PopupApp.STORAGE_KEY = "profileAutofillSettings";
-  PopupApp.DEFAULT_STATUS_MESSAGE = "현재 입력값을 저장하면 현재 열린 탭에 바로 반영됩니다.";
+  PopupApp.DEFAULT_STATUS_MESSAGE = "저장하면 자동입력에 바로 반영됩니다.";
   PopupApp.PROFILE_FIELDS = [
     "fullName",
     "email",

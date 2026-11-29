@@ -3,228 +3,181 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Profile Autofill Assistant</title>
+    <meta name="color-scheme" content="light dark">
+    <title>Autofill</title>
     <link rel="stylesheet" href="popup.css">
   </head>
   <body data-paa-popup-root="true">
-    <main class="shell">
-      <section class="surface">
-        <div class="workspace">
-          <aside class="sidebar">
-            <section class="summary-card">
-              <div class="summary-card__copy">
-                <p class="section-kicker">자동완성 준비 상태</p>
-                <div class="summary-card__metric-row">
-                  <h1 id="profileMetric">1개</h1>
-                  <span id="profileBadge" class="metric-badge">0%</span>
-                </div>
-                <p id="profileHint" class="summary-card__hint">저장된 프로필과 자동완성 상태를 여기서 확인할 수 있습니다.</p>
-              </div>
+    <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="i-mark" viewBox="0 0 24 24"><path d="M5 8.5h9M5 13h6M5 17.5h4"/><path d="m17 10.5 1.1 2.4 2.4 1.1-2.4 1.1-1.1 2.4-1.1-2.4-2.4-1.1 2.4-1.1Z" fill="currentColor"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.2 4.2L19 7"/></symbol>
+      <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8m0-4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16m0 4v-4h-4"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V5h5v2M6.5 7l1 12.5h9L17.5 7M10 11v5m4-5v5"/></symbol>
+    </svg>
 
-              <p id="statusPill" class="status-pill" data-state="idle">
-                <span class="status-pill__dot" aria-hidden="true"></span>
-                <span id="brandStatus">프로필 입력 대기</span>
-              </p>
-            </section>
-
-            <section class="panel">
-              <div class="panel__header">
-                <p class="section-kicker">기능 설정</p>
-                <h2>입력 동작</h2>
-              </div>
-
-              <div class="setting-list">
-                <div class="setting-row">
-                  <div class="setting-row__copy">
-                    <strong>추천 오버레이</strong>
-                    <span>현재 칸에 맞는 값을 카드로 제안합니다.</span>
-                  </div>
-                  <label class="switch">
-                    <input id="enableSuggestions" name="enableSuggestions" type="checkbox">
-                    <span class="switch__track"><span class="switch__thumb"></span></span>
-                  </label>
-                </div>
-
-                <div class="setting-row">
-                  <div class="setting-row__copy">
-                    <strong>동의 항목 자동 전체동의</strong>
-                    <span>전체동의가 있으면 우선 클릭합니다.</span>
-                  </div>
-                  <label class="switch">
-                    <input id="autoAgreeTerms" name="autoAgreeTerms" type="checkbox">
-                    <span class="switch__track"><span class="switch__thumb"></span></span>
-                  </label>
-                </div>
-              </div>
-            </section>
-          </aside>
-
-          <form id="profile-form" class="profile-form">
-            <section class="panel panel--editor">
-              <div class="panel__header panel__header--split">
-                <div>
-                  <p class="section-kicker">프로필 관리</p>
-                  <h2>여러 프로필 저장 및 편집</h2>
-                </div>
-
-                <div class="panel__actions">
-                  <button id="createProfileButton" type="button" class="ghost-button">새 프로필</button>
-                  <button id="deleteProfileButton" type="button" class="ghost-button ghost-button--danger">삭제</button>
-                </div>
-              </div>
-
-              <div class="editor-toolbar">
-                <div class="profile-controls">
-                  <div class="field field--profile-select">
-                    <span class="field__label">저장된 프로필</span>
-                    <input id="profileSelect" name="profileSelect" type="hidden">
-                    <div id="profilePicker" class="profile-picker" data-open="false">
-                      <button
-                        id="profilePickerTrigger"
-                        class="profile-picker__trigger"
-                        type="button"
-                        aria-haspopup="listbox"
-                        aria-expanded="false"
-                        aria-controls="profilePickerMenu"
-                      >
-                        <span class="profile-picker__trigger-copy">
-                          <strong id="profilePickerValue" class="profile-picker__value">저장된 프로필 없음</strong>
-                          <span id="profilePickerMeta" class="profile-picker__meta">프로필을 추가해 시작하세요</span>
-                        </span>
-                        <span class="profile-picker__chevron" aria-hidden="true"></span>
-                      </button>
-
-                      <div id="profilePickerMenu" class="profile-picker__menu" role="listbox" aria-label="저장된 프로필 목록"></div>
-                    </div>
-                  </div>
-
-                  <label class="field field--profile-name">
-                    <span class="field__label">프로필 이름</span>
-                    <input id="profileName" name="profileName" autocomplete="off" placeholder="예: 본인 인증용">
-                  </label>
-                </div>
-
-                <p class="editor-note">드롭다운에서 선택한 프로필이 현재 자동완성에 바로 사용됩니다.</p>
-              </div>
-
-              <div class="field-grid">
-                <label class="field">
-                  <span class="field__label">이름</span>
-                  <input id="fullName" name="fullName" autocomplete="off" placeholder="홍길동">
-                </label>
-
-                <label class="field">
-                  <span class="field__label">이메일</span>
-                  <input id="email" name="email" type="email" autocomplete="off" placeholder="name@example.com">
-                </label>
-
-                <label class="field">
-                  <span class="field__label">휴대폰 번호</span>
-                  <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="11" placeholder="01012345678">
-                </label>
-
-                <div class="field field--custom-picker">
-                  <span class="field__label">통신사</span>
-                  <select id="carrier" name="carrier" class="picker-native" tabindex="-1" aria-hidden="true">
-                    <option value="">선택</option>
-                    <option value="SKT">SKT</option>
-                    <option value="KT">KT</option>
-                    <option value="LGU+">LGU+</option>
-                    <option value="SKT 알뜰폰">SKT 알뜰폰</option>
-                    <option value="KT 알뜰폰">KT 알뜰폰</option>
-                    <option value="LGU+ 알뜰폰">LG U+ 알뜰폰</option>
-                  </select>
-                  <div id="carrierPicker" class="profile-picker profile-picker--compact" data-open="false" data-placement="auto">
-                    <button
-                      id="carrierPickerTrigger"
-                      class="profile-picker__trigger profile-picker__trigger--compact"
-                      type="button"
-                      aria-haspopup="listbox"
-                      aria-expanded="false"
-                      aria-controls="carrierPickerMenu"
-                    >
-                      <span class="profile-picker__trigger-copy">
-                        <strong id="carrierPickerValue" class="profile-picker__value">선택</strong>
-                        <span id="carrierPickerMeta" class="profile-picker__meta">통신사를 선택하세요</span>
-                      </span>
-                      <span class="profile-picker__chevron" aria-hidden="true"></span>
-                    </button>
-                    <div id="carrierPickerMenu" class="profile-picker__menu" role="listbox" aria-label="통신사 목록"></div>
-                  </div>
-                </div>
-
-                <label class="field">
-                  <span class="field__label">회사명</span>
-                  <input id="company" name="company" autocomplete="off" placeholder="Antigravity">
-                </label>
-
-                <div class="field field--custom-picker">
-                  <span class="field__label">성별</span>
-                  <select id="gender" name="gender" class="picker-native" tabindex="-1" aria-hidden="true">
-                    <option value="">선택</option>
-                    <option value="남성">남성</option>
-                    <option value="여성">여성</option>
-                  </select>
-                  <div id="genderPicker" class="profile-picker profile-picker--compact" data-open="false" data-placement="auto">
-                    <button
-                      id="genderPickerTrigger"
-                      class="profile-picker__trigger profile-picker__trigger--compact"
-                      type="button"
-                      aria-haspopup="listbox"
-                      aria-expanded="false"
-                      aria-controls="genderPickerMenu"
-                    >
-                      <span class="profile-picker__trigger-copy">
-                        <strong id="genderPickerValue" class="profile-picker__value">선택</strong>
-                        <span id="genderPickerMeta" class="profile-picker__meta">성별을 선택하세요</span>
-                      </span>
-                      <span class="profile-picker__chevron" aria-hidden="true"></span>
-                    </button>
-                    <div id="genderPickerMenu" class="profile-picker__menu" role="listbox" aria-label="성별 목록"></div>
-                  </div>
-                </div>
-
-                <label class="field field--span-2">
-                  <span class="field__label">생년월일</span>
-                  <div class="birthdate-row">
-                    <input id="birthYear" name="birthYear" inputmode="numeric" autocomplete="bday-year" maxlength="4" placeholder="1990" aria-label="생년월일 연도">
-                    <span>년</span>
-                    <input id="birthMonth" name="birthMonth" inputmode="numeric" autocomplete="bday-month" maxlength="2" placeholder="01" aria-label="생년월일 월">
-                    <span>월</span>
-                    <input id="birthDay" name="birthDay" inputmode="numeric" autocomplete="bday-day" maxlength="2" placeholder="01" aria-label="생년월일 일">
-                    <span>일</span>
-                  </div>
-                </label>
-
-                <label class="field">
-                  <span class="field__label">우편번호</span>
-                  <input id="postalCode" name="postalCode" autocomplete="off" placeholder="06236">
-                </label>
-
-                <label class="field field--span-2">
-                  <span class="field__label">주소</span>
-                  <input id="addressLine1" name="addressLine1" autocomplete="off" placeholder="서울시 강남구 테헤란로 123">
-                </label>
-
-                <label class="field">
-                  <span class="field__label">상세 주소</span>
-                  <input id="addressLine2" name="addressLine2" autocomplete="off" placeholder="4층 401호">
-                </label>
-              </div>
-
-              <div class="form-footer">
-                <p id="status" class="status" aria-live="polite">현재 입력값을 저장하면 현재 열린 탭에 바로 반영됩니다.</p>
-                <button type="submit" class="save-button">현재 프로필 저장</button>
-              </div>
-            </section>
-          </form>
+    <main class="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"><svg class="icon"><use href="#i-mark"/></svg></span>
+          <span class="brand-name">Autofill</span>
         </div>
+        <p id="saveState" class="save-state" data-state="idle" aria-live="polite">
+          <svg class="icon icon--xs" aria-hidden="true"><use href="#i-check"/></svg>
+          <span id="saveStateText">자동 저장</span>
+        </p>
+      </header>
+
+      <section class="profile-card" aria-label="현재 프로필">
+        <input id="profileSelect" name="profileSelect" type="hidden">
+        <div id="profilePicker" class="profile-picker" data-open="false">
+          <button id="profilePickerTrigger" class="profile-switch" type="button"
+            aria-haspopup="listbox" aria-expanded="false" aria-controls="profilePickerMenu">
+            <span id="profileAvatar" class="avatar" aria-hidden="true">A</span>
+            <span class="profile-switch__copy">
+              <strong id="profilePickerValue" class="profile-switch__name">프로필 없음</strong>
+              <span id="profilePickerMeta" class="profile-switch__meta">정보를 입력하면 바로 저장돼요</span>
+            </span>
+            <svg class="icon icon--sm profile-switch__chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+          </button>
+          <div id="profilePickerMenu" class="menu" role="listbox" aria-label="저장된 프로필"></div>
+        </div>
+        <button id="createProfileButton" class="icon-button" type="button" aria-label="새 프로필 추가" title="새 프로필 추가">
+          <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
+        </button>
+        <div class="progress" aria-hidden="true"><span id="progressBar" class="progress__bar"></span></div>
       </section>
+
+      <section id="pageCard" class="page-card" data-state="checking" aria-live="polite">
+        <span class="page-card__icon" aria-hidden="true"><svg class="icon icon--sm"><use href="#i-bolt"/></svg></span>
+        <span class="page-card__copy">
+          <strong id="pageTitle">이 페이지 확인 중</strong>
+          <span id="pageMeta">잠시만요</span>
+        </span>
+        <button id="pageAction" class="pill-button" type="button" hidden>모두 채우기</button>
+      </section>
+
+      <nav class="tabs" role="tablist" aria-label="편집 영역">
+        <button id="tab-basic" class="tab" type="button" role="tab" aria-selected="true" aria-controls="panel-basic" data-tab="basic">기본 정보</button>
+        <button id="tab-address" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-address" data-tab="address" tabindex="-1">주소</button>
+        <button id="tab-settings" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-settings" data-tab="settings" tabindex="-1">설정</button>
+      </nav>
+
+      <form id="profile-form" class="panels" autocomplete="off" novalidate>
+        <div id="editorScroll" class="panel-scroll">
+          <section id="panel-basic" class="panel" role="tabpanel" aria-labelledby="tab-basic" data-panel="basic">
+            <div class="field-grid">
+              <label class="field" for="fullName">
+                <span class="field__label">이름</span>
+                <input id="fullName" name="fullName" placeholder="홍길동" autocomplete="off">
+              </label>
+              <label class="field" for="phone">
+                <span class="field__label">휴대폰</span>
+                <input id="phone" name="phone" type="tel" inputmode="numeric" maxlength="13" placeholder="010-0000-0000" autocomplete="off">
+              </label>
+            </div>
+            <label class="field" for="email">
+              <span class="field__label">이메일</span>
+              <input id="email" name="email" type="email" placeholder="name@example.com" autocomplete="off" spellcheck="false">
+            </label>
+
+            <div class="field">
+              <span id="carrierLabel" class="field__label">통신사</span>
+              <input id="carrier" name="carrier" type="hidden">
+              <div class="chip-row" role="radiogroup" aria-labelledby="carrierLabel">
+                <button class="chip" type="button" role="radio" aria-checked="false" data-carrier="SKT">SKT</button>
+                <button class="chip" type="button" role="radio" aria-checked="false" data-carrier="KT">KT</button>
+                <button class="chip" type="button" role="radio" aria-checked="false" data-carrier="LGU+">LG U+</button>
+                <button id="carrierMvno" class="chip chip--toggle" type="button" aria-pressed="false">
+                  <svg class="icon icon--xs" aria-hidden="true"><use href="#i-check"/></svg>알뜰폰
+                </button>
+              </div>
+            </div>
+
+            <div class="field-grid">
+              <div class="field">
+                <span id="genderLabel" class="field__label">성별</span>
+                <input id="gender" name="gender" type="hidden">
+                <div class="segmented" role="radiogroup" aria-labelledby="genderLabel">
+                  <button class="segmented__item" type="button" role="radio" aria-checked="false" data-gender="남성">남성</button>
+                  <button class="segmented__item" type="button" role="radio" aria-checked="false" data-gender="여성">여성</button>
+                </div>
+              </div>
+              <label class="field" for="birthDate">
+                <span class="field__label">생년월일</span>
+                <input id="birthDate" name="birthDate" inputmode="numeric" maxlength="10" placeholder="1995.03.14" autocomplete="off">
+              </label>
+            </div>
+
+            <label class="field" for="company">
+              <span class="field__label">회사</span>
+              <input id="company" name="company" placeholder="회사명" autocomplete="off">
+            </label>
+          </section>
+
+          <section id="panel-address" class="panel" role="tabpanel" aria-labelledby="tab-address" data-panel="address" hidden>
+            <label class="field field--narrow" for="postalCode">
+              <span class="field__label">우편번호</span>
+              <input id="postalCode" name="postalCode" inputmode="numeric" maxlength="6" placeholder="06236" autocomplete="off">
+            </label>
+            <label class="field" for="addressLine1">
+              <span class="field__label">주소</span>
+              <input id="addressLine1" name="addressLine1" placeholder="도로명 주소" autocomplete="off">
+            </label>
+            <label class="field" for="addressLine2">
+              <span class="field__label">상세 주소</span>
+              <input id="addressLine2" name="addressLine2" placeholder="동, 호수 등" autocomplete="off">
+            </label>
+            <p class="hint">주소 검색 창(카카오·도로명주소)에서도 저장한 주소를 추천해요.</p>
+          </section>
+
+          <section id="panel-settings" class="panel" role="tabpanel" aria-labelledby="tab-settings" data-panel="settings" hidden>
+            <div class="group">
+              <label class="toggle-row" for="enableSuggestions">
+                <span class="toggle-row__copy">
+                  <strong id="suggestionsLabel">입력 추천</strong>
+                  <span id="suggestionsHelp">입력칸을 누르면 저장한 정보를 바로 제안해요</span>
+                </span>
+                <span class="switch"><input id="enableSuggestions" name="enableSuggestions" type="checkbox" role="switch" aria-labelledby="suggestionsLabel" aria-describedby="suggestionsHelp"><span class="switch__track"></span></span>
+              </label>
+              <label class="toggle-row" for="autoAgreeTerms">
+                <span class="toggle-row__copy">
+                  <strong id="autoAgreeLabel">약관 자동 동의</strong>
+                  <span id="autoAgreeHelp">'전체 동의' 체크박스를 자동으로 선택해요</span>
+                </span>
+                <span class="switch"><input id="autoAgreeTerms" name="autoAgreeTerms" type="checkbox" role="switch" aria-labelledby="autoAgreeLabel" aria-describedby="autoAgreeHelp"><span class="switch__track"></span></span>
+              </label>
+            </div>
+
+            <div class="group">
+              <label class="field" for="profileName">
+                <span class="field__label">프로필 이름</span>
+                <input id="profileName" name="profileName" placeholder="예: 개인, 회사 지원용" autocomplete="off">
+              </label>
+              <button id="deleteProfileButton" class="danger-button" type="button">
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#i-trash"/></svg>
+                <span id="deleteProfileLabel">이 프로필 삭제</span>
+              </button>
+            </div>
+
+            <p class="privacy-note">
+              <svg class="icon icon--xs" aria-hidden="true"><use href="#i-lock"/></svg>
+              모든 정보는 이 브라우저에만 저장되고 외부로 전송되지 않아요.
+            </p>
+          </section>
+        </div>
+      </form>
+
+      <p id="status" class="toast" role="status" aria-live="polite" data-state="idle"></p>
     </main>
 
     <script src="popup/popup-constants.js"></script>
     <script src="popup/popup-domain.js"></script>
     <script src="popup/popup-repository.js"></script>
+    <script src="popup/popup-page.js"></script>
     <script src="popup/popup-view.js"></script>
     <script src="popup/popup-controller.js"></script>
     <script src="popup/popup-main.js"></script>
