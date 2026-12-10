@@ -5,7 +5,7 @@
   font-style: normal;
   font-weight: 45 920;
   font-display: swap;
-  src: url("./fonts/PretendardVariable.woff2") format("woff2-variations");
+  src: url("../assets/fonts/PretendardVariable.woff2") format("woff2-variations");
 }
 
 /* A ring around the field the card refers to. Never touch the page's own

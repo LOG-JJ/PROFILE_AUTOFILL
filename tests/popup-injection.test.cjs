@@ -55,6 +55,7 @@ test('NICE popup fallback injects the complete content bundle when missing', asy
   assert.equal(calls.execute[0].target.tabId, 42);
   assert.deepEqual(Array.from(calls.execute[1].files), manifest.content_scripts[0].js);
   assert.equal(calls.css.length, 1);
+  assert.deepEqual(Array.from(calls.css[0].files), manifest.content_scripts[0].css);
 });
 
 test('NICE popup fallback leaves an existing content controller alone', async () => {
@@ -106,6 +107,7 @@ test('background startup recovers NICE popups that were already open', async () 
   assert.equal(calls.execute.length, 2);
   assert.equal(calls.execute[0].target.tabId, 45);
   assert.equal(calls.css.length, 1);
+  assert.deepEqual(Array.from(calls.css[0].files), manifest.content_scripts[0].css);
 });
 
 test('install/update re-injects the content bundle into already-open web tabs', async () => {
@@ -147,4 +149,5 @@ test('install/update re-injects the content bundle into already-open web tabs', 
   assert.deepEqual(calls.execute.map(call => call.target.tabId), [1, 5, 8, 9, 10]);
   assert.ok(calls.execute.every(call => call.target.allFrames === true && call.files.at(-1) === 'content/content-main.js'));
   assert.equal(calls.css.length, 5);
+  for (const call of calls.css) assert.deepEqual(Array.from(call.files), manifest.content_scripts[0].css);
 });

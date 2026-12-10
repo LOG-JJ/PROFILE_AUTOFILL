@@ -116,7 +116,7 @@ async function ensureCheckplusPopupContentScript(tabId, frameId) {
     });
     await chrome.scripting.insertCSS({
       target,
-      files: ["content.css"]
+      files: ["content/content.css"]
     });
   } catch {
     // The popup may close or navigate while the fallback is running.
@@ -126,7 +126,7 @@ async function ensureCheckplusPopupContentScript(tabId, frameId) {
 async function injectContentBundle(tabId) {
   const target = { tabId, allFrames: true };
   // content-main.js skips frames that already run a live instance.
-  await chrome.scripting.insertCSS({ target, files: ["content.css"] });
+  await chrome.scripting.insertCSS({ target, files: ["content/content.css"] });
   await chrome.scripting.executeScript({ target, files: CONTENT_SCRIPT_FILES });
 }
 

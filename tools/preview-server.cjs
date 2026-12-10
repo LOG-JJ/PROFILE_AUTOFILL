@@ -1,7 +1,8 @@
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
-const root = path.resolve(__dirname, "../..");
+const root = path.resolve(__dirname, "..");
+const popupPath = "/" + require("../manifest.json").action.default_popup;
 const fixture = {
   enableSuggestions: true, autoAgreeTerms: false, activeProfileId: "qa-personal",
   profiles: [
@@ -18,14 +19,18 @@ const previewServer = http.createServer((req, res) => {
     res.setHeader("Content-Type", types[".js"]);
     res.end(previewScript); return;
   }
-  const file = path.resolve(root, "." + decodeURIComponent(url.pathname === "/" ? "/popup.html" : url.pathname));
+  if (url.pathname === "/" || url.pathname === "/popup.html") {
+    res.writeHead(302, { Location: popupPath + url.search });
+    res.end(); return;
+  }
+  const file = path.resolve(root, "." + decodeURIComponent(url.pathname));
   if (!file.startsWith(root + path.sep)) { res.writeHead(403); res.end(); return; }
   fs.readFile(file, (error, data) => {
     if (error) { res.writeHead(404); res.end("Not found"); return; }
     res.setHeader("Content-Type", types[path.extname(file)] || "application/octet-stream");
-    if (url.pathname === "/popup.html" && url.searchParams.has("preview")) {
-      data = data.toString().replace('<script src="popup/popup-constants.js">', '<script src="/__preview/storage.js"></script><script src="popup/popup-constants.js">');
+    if (url.pathname === popupPath && url.searchParams.has("preview")) {
+      data = data.toString().replace("</head>", '    <script src="/__preview/storage.js"></script>\n  </head>');
     }
     res.end(data);
   });
-}).listen(0, "127.0.0.1", () => process.stdout.write(`Popup preview: http://127.0.0.1:${previewServer.address().port}/popup.html?preview=1\n`));
+}).listen(0, "127.0.0.1", () => process.stdout.write(`Popup preview: http://127.0.0.1:${previewServer.address().port}${popupPath}?preview=1\n`));

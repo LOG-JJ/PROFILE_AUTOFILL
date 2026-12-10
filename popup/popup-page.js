@@ -86,7 +86,7 @@
     async reconnect(tabId) {
       await this.ensureSiteEnabled(tabId);
       const target = { tabId, allFrames: true };
-      await this.chrome.scripting.insertCSS({ target, files: ["content.css"] });
+      await this.chrome.scripting.insertCSS({ target, files: ["content/content.css"] });
       await this.chrome.scripting.executeScript({ target, files: CONTENT_SCRIPT_FILES });
     }
 

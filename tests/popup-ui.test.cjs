@@ -6,15 +6,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
+const manifest = require('../manifest.json');
+const popupPath = manifest.action.default_popup;
+const popupFile = path.join(root, popupPath);
+const popupHtml = fs.readFileSync(popupFile, 'utf8');
 const KEY = 'profileAutofillSettings';
-const SCRIPTS = [...fs.readFileSync(path.join(root, 'popup.html'), 'utf8').matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);
+const SCRIPTS = [...popupHtml.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);
 
 async function openPopup(initial, page = { alive: true, count: 3 }, url = 'https://company.ninehire.site/job_posting/a/apply') {
-  const html = fs.readFileSync(path.join(root, 'popup.html'), 'utf8').replace(/<script[^>]*><\/script>/g, '');
-  const dom = new JSDOM(html, { url: 'chrome-extension://test/popup.html', runScripts: 'outside-only', pretendToBeVisual: true });
+  const html = popupHtml.replace(/<script[^>]*><\/script>/g, '');
+  const dom = new JSDOM(html, { url: `chrome-extension://test/${popupPath}`, runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window;
   const store = { [KEY]: initial };
-  const calls = { fill: 0, reconnect: 0, probe: 0 };
+  const calls = { fill: 0, reconnect: 0, probe: 0, css: [] };
   const tab = { id: 7, url };
   w.chrome = {
     storage: { local: {
@@ -33,10 +37,10 @@ async function openPopup(initial, page = { alive: true, count: 3 }, url = 'https
         if (source.includes('fillPageFields')) { calls.fill += 1; return [{ frameId: 0, result: 3 }]; }
         return [];
       },
-      async insertCSS() {}
+      async insertCSS({ files }) { calls.css.push(Array.from(files)); }
     }
   };
-  for (const src of SCRIPTS) w.eval(fs.readFileSync(path.join(root, src), 'utf8'));
+  for (const src of SCRIPTS) w.eval(fs.readFileSync(path.resolve(path.dirname(popupFile), src), 'utf8'));
   await new Promise(resolve => setTimeout(resolve, 30));
   return { dom, w, store, calls, $: id => w.document.getElementById(id) };
 }
@@ -105,6 +109,7 @@ test('page card fills the page or reconnects a stale tab', async () => {
     stale.$('pageAction').click();
     await new Promise(resolve => setTimeout(resolve, 30));
     assert.equal(stale.calls.reconnect, 1);
+    assert.deepEqual(stale.calls.css, [manifest.content_scripts[0].css]);
   } finally { stale.dom.window.close(); }
 });
 
@@ -117,7 +122,7 @@ test('.dev shows an exclusion without probing, reconnecting or filling', async (
     const bridge = new w.ProfileAutofillPopup.PageBridge();
     await assert.rejects(bridge.reconnect(7), /disabled/);
     await assert.rejects(bridge.fillPage(7), /disabled/);
-    assert.deepEqual(calls, { fill: 0, reconnect: 0, probe: 0 });
+    assert.deepEqual(calls, { fill: 0, reconnect: 0, probe: 0, css: [] });
   } finally { dom.window.close(); }
 });
 

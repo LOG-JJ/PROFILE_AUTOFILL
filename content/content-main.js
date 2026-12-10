@@ -64,7 +64,7 @@
 
     return Boolean(
       document.getElementById("profile-form") &&
-      document.querySelector("script[src*='popup/']")
+      document.querySelector("script[src$='popup-main.js']")
     );
   }
 

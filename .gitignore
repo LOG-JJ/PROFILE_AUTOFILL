@@ -2,3 +2,7 @@ desktop.ini
 Thumbs.db
 ehthumbs.db
 .DS_Store
+
+# Local screenshots and browser automation output
+/output/
+/.playwright-cli/
