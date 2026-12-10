@@ -6,6 +6,23 @@ const { test } = require('node:test');
 
 const manifest = require('../manifest.json');
 
+test('injected overlay font resolves to the extension rather than the host page', () => {
+  const [stylesheetPath] = manifest.content_scripts[0].css;
+  const stylesheet = fs.readFileSync(path.join(__dirname, '..', stylesheetPath), 'utf8');
+  const fontSource = stylesheet.match(/url\(\s*["']([^"']+)["']\s*\)/)?.[1];
+  assert.ok(fontSource);
+
+  const extensionId = 'abcdefghijklmnopabcdefghijklmnop';
+  const font = new URL(fontSource.replace('__MSG_@@extension_id__', extensionId), 'https://github.com/org/repo');
+  assert.equal(font.protocol, 'chrome-extension:');
+  assert.equal(font.hostname, extensionId);
+
+  const assetPath = font.pathname.slice(1);
+  assert.ok(fs.statSync(path.join(__dirname, '..', assetPath)).isFile());
+  assert.ok(manifest.web_accessible_resources.some(({ resources, matches }) =>
+    matches.includes('<all_urls>') && (resources.includes(assetPath) || resources.includes(path.posix.dirname(assetPath) + '/*'))));
+});
+
 function startBackground(chrome) {
   const context = vm.createContext({ chrome, URL, setTimeout });
   context.importScripts = file => vm.runInContext(fs.readFileSync(path.join(__dirname, '../background', file), 'utf8'), context);
