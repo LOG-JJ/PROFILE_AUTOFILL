@@ -1,7 +1,7 @@
 /* Page-level styles only. The suggestion card itself is styled inside its
    own closed shadow root (content/content-overlay.js). */
 @font-face {
-  font-family: "Pretendard Variable";
+  font-family: "PAA Pretendard Variable";
   font-style: normal;
   font-weight: 45 920;
   font-display: swap;
@@ -10,18 +10,18 @@
 
 /* A ring around the field the card refers to. Never touch the page's own
    background or border, so dark or branded inputs keep their look. */
-:where(input, textarea, select)[data-paa-active="true"] {
+:where(:root[data-paa-status="ready"]) :where(input, textarea, select)[data-paa-active="true"] {
   outline: 2px solid rgba(61, 90, 254, 0.55) !important;
   outline-offset: 2px !important;
   transition: outline-color 160ms ease !important;
 }
 
-:where(button, a, [role="button"], [onclick], [tabindex]):not(input):not(textarea):not(select)[data-paa-active="true"] {
+:where(:root[data-paa-status="ready"]) :where(button, a, [role="button"], [onclick], [tabindex]):not(input):not(textarea):not(select)[data-paa-active="true"] {
   outline: 2px solid rgba(61, 90, 254, 0.55) !important;
   outline-offset: 3px !important;
 }
 
-:where(input, textarea, select)[data-paa-filled="true"] {
+:where(:root[data-paa-status="ready"]) :where(input, textarea, select)[data-paa-filled="true"] {
   animation: paa-filled-flash 900ms ease-out;
 }
 
@@ -32,5 +32,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :where(input, textarea, select)[data-paa-filled="true"] { animation: none; }
+  :where(:root[data-paa-status="ready"]) :where(input, textarea, select)[data-paa-filled="true"] { animation: none; }
 }

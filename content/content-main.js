@@ -1,7 +1,17 @@
-(function bootstrapContent(globalScope) {
+(async function bootstrapContent(globalScope) {
   const ContentApp = globalScope.ProfileAutofillContent || (globalScope.ProfileAutofillContent = {});
+  const { isExcludedSite } = globalScope.ProfileAutofillSitePolicy;
 
   if (shouldSkipBootstrap()) {
+    return;
+  }
+
+  // Match the hostname before touching the page. Manifest match patterns
+  // cannot exclude a whole TLD and globs can also match URL paths.
+  if (isExcludedSite(globalScope.location.href) || isExcludedSite(globalScope.origin) ||
+      Array.from(globalScope.location.ancestorOrigins || []).some(isExcludedSite) ||
+      (globalScope !== globalScope.top && await isTabExcluded())) {
+    ContentApp.siteExcluded = true;
     return;
   }
 
@@ -56,5 +66,15 @@
       document.getElementById("profile-form") &&
       document.querySelector("script[src*='popup/']")
     );
+  }
+
+  async function isTabExcluded() {
+    try {
+      // A cross-origin frame's referrer policy can hide the tab's origin.
+      const response = await globalScope.chrome?.runtime?.sendMessage({ type: "profile-autofill:is-tab-excluded" });
+      return response?.excluded === true;
+    } catch {
+      return false;
+    }
   }
 })(globalThis);

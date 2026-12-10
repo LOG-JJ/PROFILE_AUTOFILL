@@ -38,7 +38,7 @@
       background: var(--paa-bg);
       color: var(--paa-text);
       box-shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 12px 32px -6px rgba(16, 24, 40, .22);
-      font: 500 13px/1.35 "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", sans-serif;
+      font: 500 13px/1.35 "PAA Pretendard Variable", "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", sans-serif;
       letter-spacing: -0.01em;
       -webkit-font-smoothing: antialiased;
       pointer-events: auto;
@@ -755,7 +755,7 @@
   // Used by the popup's "이 페이지 채우기" action through chrome.scripting.
   function findPageFillableFields() {
     const profile = state.settings?.profile;
-    if (!profile || !document.body) {
+    if (ContentApp.siteExcluded || !profile || !document.body) {
       return [];
     }
 

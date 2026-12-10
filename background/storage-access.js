@@ -1,7 +1,11 @@
+importScripts("../shared/site-policy.js");
+
+const { canInjectIntoUrl, isExcludedSite } = globalThis.ProfileAutofillSitePolicy;
 const CONTENT_SCRIPT_ACCESS_LEVEL = "TRUSTED_AND_UNTRUSTED_CONTEXTS";
 const STORAGE_KEY = "profileAutofillSettings";
 const CHECKPLUS_PATH_PREFIX = "/cert/mobilecert/";
 const CONTENT_SCRIPT_FILES = [
+  "shared/site-policy.js",
   "content/content-constants.js",
   "content/content-settings.js",
   "content/content-inference.js",
@@ -39,7 +43,12 @@ chrome.runtime.onInstalled.addListener((details) => {
 });
 chrome.runtime.onStartup.addListener(() => void initializeBackground());
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "profile-autofill:is-tab-excluded") {
+    sendResponse({ excluded: isExcludedSite(sender.tab?.url) });
+    return false;
+  }
+
   if (message?.type !== "profile-autofill:get-settings") {
     return false;
   }
@@ -87,6 +96,11 @@ async function ensureCheckplusPopupContentScript(tabId, frameId) {
   await new Promise((resolve) => setTimeout(resolve, 120));
 
   try {
+    const tab = await chrome.tabs.get?.(tabId);
+    if (isExcludedSite(tab?.url || tab?.pendingUrl)) {
+      return;
+    }
+
     const target = { tabId, frameIds: [frameId] };
     const probeResults = await chrome.scripting.executeScript({
       target,
@@ -109,20 +123,6 @@ async function ensureCheckplusPopupContentScript(tabId, frameId) {
   }
 }
 
-function isInjectableUrl(rawUrl) {
-  try {
-    const url = new URL(rawUrl);
-    if (!["http:", "https:", "file:"].includes(url.protocol)) {
-      return false;
-    }
-    const host = url.hostname.toLowerCase();
-    return host !== "chrome.google.com" && host !== "chromewebstore.google.com" &&
-      host !== "microsoftedge.microsoft.com";
-  } catch {
-    return false;
-  }
-}
-
 async function injectContentBundle(tabId) {
   const target = { tabId, allFrames: true };
   // content-main.js skips frames that already run a live instance.
@@ -139,7 +139,10 @@ async function injectIntoOpenTabs() {
     const tabs = await chrome.tabs.query({});
     await Promise.allSettled(
       tabs
-        .filter((tab) => Number.isInteger(tab.id) && !tab.discarded && isInjectableUrl(tab.url || tab.pendingUrl || ""))
+        .filter((tab) => {
+          const url = tab.url || tab.pendingUrl;
+          return Number.isInteger(tab.id) && !tab.discarded && canInjectIntoUrl(url) && !isExcludedSite(url);
+        })
         .map((tab) => injectContentBundle(tab.id))
     );
   } catch {

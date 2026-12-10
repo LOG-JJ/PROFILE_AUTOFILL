@@ -4,6 +4,14 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
 
+const manifest = require('../manifest.json');
+
+function startBackground(chrome) {
+  const context = vm.createContext({ chrome, URL, setTimeout });
+  context.importScripts = file => vm.runInContext(fs.readFileSync(path.join(__dirname, '../background', file), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../background/storage-access.js'), 'utf8'), context);
+}
+
 function loadBackground(probeResult, openTabs = []) {
   const calls = { execute: [], css: [] };
   let navigationListener = null;
@@ -15,7 +23,8 @@ function loadBackground(probeResult, openTabs = []) {
       onStartup: { addListener: () => {} },
       onMessage: { addListener(listener) { messageListener = listener; } }
     },
-    tabs: { query: async () => openTabs },
+    tabs: { query: async filter => filter?.url ? openTabs.filter(tab => !tab.url || tab.url.includes('checkplus.co.kr')) : openTabs,
+      get: async id => openTabs.find(tab => tab.id === id) },
     webNavigation: {
       onCompleted: {
         addListener(listener) { navigationListener = listener; }
@@ -29,11 +38,7 @@ function loadBackground(probeResult, openTabs = []) {
       async insertCSS(options) { calls.css.push(options); }
     }
   };
-  const context = vm.createContext({ chrome, URL, setTimeout });
-  vm.runInContext(
-    fs.readFileSync(path.join(__dirname, '../background/storage-access.js'), 'utf8'),
-    context
-  );
+  startBackground(chrome);
   return { calls, navigationListener, messageListener };
 }
 
@@ -48,17 +53,7 @@ test('NICE popup fallback injects the complete content bundle when missing', asy
 
   assert.equal(calls.execute.length, 2);
   assert.equal(calls.execute[0].target.tabId, 42);
-  assert.deepEqual(Array.from(calls.execute[1].files), [
-    'content/content-constants.js',
-    'content/content-settings.js',
-    'content/content-inference.js',
-    'content/content-normalizers.js',
-    'content/content-consent.js',
-    'content/content-overlay.js',
-    'content/content-choice.js',
-    'content/content-controller.js',
-    'content/content-main.js'
-  ]);
+  assert.deepEqual(Array.from(calls.execute[1].files), manifest.content_scripts[0].js);
   assert.equal(calls.css.length, 1);
 });
 
@@ -80,6 +75,14 @@ test('popup fallback ignores unrelated sites', async () => {
   navigationListener({ tabId: 44, frameId: 0, url: 'https://example.com/cert/mobileCert/push/certification' });
   await new Promise(resolve => setTimeout(resolve, 150));
   assert.equal(calls.execute.length, 0);
+});
+
+test('NICE fallback skips a certification iframe inside a .dev tab', async () => {
+  const { calls, navigationListener } = loadBackground(false, [{ id: 46, url: 'https://app.example.dev/' }]);
+  navigationListener({ tabId: 46, frameId: 3, url: 'https://nice.checkplus.co.kr/cert/mobileCert/push/certification' });
+  await new Promise(resolve => setTimeout(resolve, 180));
+  assert.equal(calls.execute.length, 0);
+  assert.equal(calls.css.length, 0);
 });
 
 test('background returns stored settings to content scripts', async () => {
@@ -120,7 +123,12 @@ test('install/update re-injects the content bundle into already-open web tabs', 
       { id: 2, url: 'chrome://extensions/' },
       { id: 3, url: 'https://chromewebstore.google.com/detail/x' },
       { id: 4, url: 'https://www.saramin.co.kr/zf_user/', discarded: true },
-      { id: 5, url: 'https://www.jobkorea.co.kr/' }
+      { id: 5, url: 'https://www.jobkorea.co.kr/' },
+      { id: 6, url: 'https://triplog-5qs.pages.dev/Travel' },
+      { id: 7, url: 'https://test.example.dev:8443/form' },
+      { id: 8, url: 'http://127.0.0.1:18080/Travel.html' },
+      { id: 9, url: 'https://other.example/files/demo.dev/index.html' },
+      { id: 10, url: 'https://test.example.dev.example/' }
     ]) },
     webNavigation: { onCompleted: { addListener: () => {} } },
     scripting: {
@@ -128,8 +136,7 @@ test('install/update re-injects the content bundle into already-open web tabs', 
       async insertCSS(options) { calls.css.push(options); }
     }
   };
-  const context = vm.createContext({ chrome, URL, setTimeout });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../background/storage-access.js'), 'utf8'), context);
+  startBackground(chrome);
   await new Promise(resolve => setTimeout(resolve, 20));
   calls.execute.length = 0;
   calls.css.length = 0;
@@ -137,7 +144,7 @@ test('install/update re-injects the content bundle into already-open web tabs', 
   installedListener({ reason: 'update' });
   await new Promise(resolve => setTimeout(resolve, 30));
 
-  assert.deepEqual(calls.execute.map(call => call.target.tabId).sort(), [1, 5]);
+  assert.deepEqual(calls.execute.map(call => call.target.tabId), [1, 5, 8, 9, 10]);
   assert.ok(calls.execute.every(call => call.target.allFrames === true && call.files.at(-1) === 'content/content-main.js'));
-  assert.equal(calls.css.length, 2);
+  assert.equal(calls.css.length, 5);
 });

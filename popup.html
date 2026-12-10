@@ -79,10 +79,16 @@
                 <input id="phone" name="phone" type="tel" inputmode="numeric" maxlength="13" placeholder="010-0000-0000" autocomplete="off">
               </label>
             </div>
-            <label class="field" for="email">
-              <span class="field__label">이메일</span>
-              <input id="email" name="email" type="email" placeholder="name@example.com" autocomplete="off" spellcheck="false">
-            </label>
+            <div class="field-grid field-grid--wide-first">
+              <label class="field" for="email">
+                <span class="field__label">이메일</span>
+                <input id="email" name="email" type="email" placeholder="name@example.com" autocomplete="off" spellcheck="false">
+              </label>
+              <label class="field" for="company">
+                <span class="field__label">회사</span>
+                <input id="company" name="company" placeholder="회사명" autocomplete="off">
+              </label>
+            </div>
 
             <div class="field">
               <span id="carrierLabel" class="field__label">통신사</span>
@@ -111,11 +117,6 @@
                 <input id="birthDate" name="birthDate" inputmode="numeric" maxlength="10" placeholder="1995.03.14" autocomplete="off">
               </label>
             </div>
-
-            <label class="field" for="company">
-              <span class="field__label">회사</span>
-              <input id="company" name="company" placeholder="회사명" autocomplete="off">
-            </label>
           </section>
 
           <section id="panel-address" class="panel" role="tabpanel" aria-labelledby="tab-address" data-panel="address" hidden>
@@ -174,6 +175,7 @@
       <p id="status" class="toast" role="status" aria-live="polite" data-state="idle"></p>
     </main>
 
+    <script src="shared/site-policy.js"></script>
     <script src="popup/popup-constants.js"></script>
     <script src="popup/popup-domain.js"></script>
     <script src="popup/popup-repository.js"></script>

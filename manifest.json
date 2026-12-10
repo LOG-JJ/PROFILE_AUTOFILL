@@ -43,10 +43,8 @@
       "matches": [
         "<all_urls>"
       ],
-      "exclude_matches": [
-        "https://triplog-5qs.pages.dev/*"
-      ],
       "js": [
+        "shared/site-policy.js",
         "content/content-constants.js",
         "content/content-settings.js",
         "content/content-inference.js",

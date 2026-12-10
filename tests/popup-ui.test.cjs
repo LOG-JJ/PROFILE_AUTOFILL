@@ -9,23 +9,27 @@ const root = path.join(__dirname, '..');
 const KEY = 'profileAutofillSettings';
 const SCRIPTS = [...fs.readFileSync(path.join(root, 'popup.html'), 'utf8').matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);
 
-async function openPopup(initial, page = { alive: true, count: 3 }) {
+async function openPopup(initial, page = { alive: true, count: 3 }, url = 'https://company.ninehire.site/job_posting/a/apply') {
   const html = fs.readFileSync(path.join(root, 'popup.html'), 'utf8').replace(/<script[^>]*><\/script>/g, '');
   const dom = new JSDOM(html, { url: 'chrome-extension://test/popup.html', runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window;
   const store = { [KEY]: initial };
-  const calls = { fill: 0, reconnect: 0 };
+  const calls = { fill: 0, reconnect: 0, probe: 0 };
+  const tab = { id: 7, url };
   w.chrome = {
     storage: { local: {
       async get(key) { return { [key]: store[key] }; },
       async set(value) { Object.assign(store, JSON.parse(JSON.stringify(value))); }
     } },
-    tabs: { async query() { return [{ id: 7, url: 'https://company.ninehire.site/job_posting/a/apply' }]; } },
+    tabs: { async query() { return [tab]; }, async get() { return tab; } },
     scripting: {
       async executeScript(options) {
         if (options.files) { calls.reconnect += 1; return []; }
         const source = String(options.func);
-        if (source.includes('getPageStatus')) return [{ frameId: 0, result: { alive: page.alive, count: page.count, types: ['fullName', 'email', 'phone'].slice(0, page.count) } }];
+        if (source.includes('getPageStatus')) {
+          calls.probe += 1;
+          return [{ frameId: 0, result: { alive: page.alive, count: page.count, types: ['fullName', 'email', 'phone'].slice(0, page.count) } }];
+        }
         if (source.includes('fillPageFields')) { calls.fill += 1; return [{ frameId: 0, result: 3 }]; }
         return [];
       },
@@ -102,6 +106,28 @@ test('page card fills the page or reconnects a stale tab', async () => {
     await new Promise(resolve => setTimeout(resolve, 30));
     assert.equal(stale.calls.reconnect, 1);
   } finally { stale.dom.window.close(); }
+});
+
+test('.dev shows an exclusion without probing, reconnecting or filling', async () => {
+  const { dom, w, calls, $ } = await openPopup(sample, undefined, 'https://app.example.dev:8443/form');
+  try {
+    assert.equal($('pageCard').dataset.state, 'excluded');
+    assert.equal($('pageAction').hidden, true);
+    assert.equal($('excludeCurrentSite'), null);
+    const bridge = new w.ProfileAutofillPopup.PageBridge();
+    await assert.rejects(bridge.reconnect(7), /disabled/);
+    await assert.rejects(bridge.fillPage(7), /disabled/);
+    assert.deepEqual(calls, { fill: 0, reconnect: 0, probe: 0 });
+  } finally { dom.window.close(); }
+});
+
+test('.dev in a URL path does not disable the page action', async () => {
+  const { dom, calls, $ } = await openPopup(sample, undefined, 'https://app.example/files/test.dev/form');
+  try {
+    assert.equal($('pageCard').dataset.state, 'ready');
+    assert.equal($('pageAction').hidden, false);
+    assert.equal(calls.probe, 1);
+  } finally { dom.window.close(); }
 });
 
 test('delete needs a second press and Korean particles follow the last syllable', async () => {

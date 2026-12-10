@@ -233,6 +233,10 @@
       const tab = await bridge.getActiveTab();
       this.state.tab = tab;
       const info = bridge.describeTab(tab);
+      if (info.reason === "excluded") {
+        this.renderPage({ state: "excluded", title: ".dev 사이트에서는 자동 입력이 꺼져 있어요", meta: info.host });
+        return;
+      }
       if (!tab || !info.supported) {
         this.renderPage({
           state: "unsupported",

@@ -1,8 +1,10 @@
 (function initPopupPage(globalScope) {
   const PopupApp = globalScope.ProfileAutofillPopup || (globalScope.ProfileAutofillPopup = {});
+  const SitePolicy = globalScope.ProfileAutofillSitePolicy;
 
   // Must match manifest.json content_scripts[0].js.
   const CONTENT_SCRIPT_FILES = [
+    "shared/site-policy.js",
     "content/content-constants.js",
     "content/content-settings.js",
     "content/content-inference.js",
@@ -13,12 +15,6 @@
     "content/content-controller.js",
     "content/content-main.js"
   ];
-
-  const BLOCKED_HOSTS = new Set([
-    "chrome.google.com",
-    "chromewebstore.google.com",
-    "microsoftedge.microsoft.com"
-  ]);
 
   // Talks to the content scripts of the active tab: is the assistant alive
   // there, how many fields can it fill, reconnect after an update, fill all.
@@ -45,11 +41,21 @@
       }
 
       const host = url.protocol === "file:" ? "로컬 파일" : url.hostname.replace(/^www\./, "");
-      if (!["http:", "https:", "file:"].includes(url.protocol) || BLOCKED_HOSTS.has(url.hostname)) {
+      if (SitePolicy.isExcludedSite(url)) {
+        return { supported: false, host, reason: "excluded" };
+      }
+      if (!SitePolicy.canInjectIntoUrl(url)) {
         return { supported: false, host, reason: "restricted" };
       }
 
       return { supported: true, host, reason: "" };
+    }
+
+    async ensureSiteEnabled(tabId) {
+      const tab = await this.chrome.tabs.get?.(tabId);
+      if (SitePolicy.isExcludedSite(tab?.url || tab?.pendingUrl)) {
+        throw new Error("Autofill is disabled for this site");
+      }
     }
 
     async probe(tabId) {
@@ -78,12 +84,14 @@
     }
 
     async reconnect(tabId) {
+      await this.ensureSiteEnabled(tabId);
       const target = { tabId, allFrames: true };
       await this.chrome.scripting.insertCSS({ target, files: ["content.css"] });
       await this.chrome.scripting.executeScript({ target, files: CONTENT_SCRIPT_FILES });
     }
 
     async fillPage(tabId) {
+      await this.ensureSiteEnabled(tabId);
       const results = await this.chrome.scripting.executeScript({
         target: { tabId, allFrames: true },
         func: () => {

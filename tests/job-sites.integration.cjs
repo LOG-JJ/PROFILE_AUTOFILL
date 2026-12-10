@@ -180,6 +180,26 @@ test('a newer injected copy replaces an orphaned one instead of being blocked', 
   } finally { closeWindow(dom); }
 });
 
+test('.dev never boots the form assistant or offers fill-all', async () => {
+  const { dom, w, app } = setup('https://my-app.example.dev.:8443/apply', '<label>이메일<input name="email"></label>');
+  let agreementScans = 0;
+  try {
+    app.queueAutoAgree = () => { agreementScans += 1; };
+    await w.eval(fs.readFileSync(path.join(root, 'content/content-main.js'), 'utf8'));
+    const input = w.document.querySelector('input');
+    input.focus();
+    assert.equal(app.__controller, undefined);
+    assert.equal(w.document.documentElement.hasAttribute('data-paa-status'), false);
+    assert.equal(app.state.mutationObserver, null);
+    assert.equal(app.state.activeSuggestion, null);
+    assert.equal(app.getPageStatus().alive, false);
+    assert.equal(app.fillPageFields(), 0);
+    assert.equal(agreementScans, 0);
+
+    assert.equal(input.value, '');
+  } finally { closeWindow(dom); }
+});
+
 test('legacy overlay roots from older versions are removed', () => {
   const { dom, w, app } = setup('https://example.com/', '<div id="profile-autofill-assistant-root"></div>');
   try {
