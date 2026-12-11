@@ -4,9 +4,9 @@
 
   const SVG_NS = "http://www.w3.org/2000/svg";
   const ICONS = {
-    mark: ["M5 8.5h9M5 13h6M5 17.5h4", { d: "m17 10.5 1.1 2.4 2.4 1.1-2.4 1.1-1.1 2.4-1.1-2.4-2.4-1.1 2.4-1.1Z", fill: true }],
-    bolt: "M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z",
-    check: "m5 12.5 4.2 4.2L19 7",
+    mark: { d: "M13.3 2.5a.8.8 0 0 0-1.4-.4L4.7 12.2a.8.8 0 0 0 .65 1.27h5.1l-1.15 7.97a.8.8 0 0 0 1.44.58l7.55-10.4a.8.8 0 0 0-.65-1.27h-5.15l.81-7.85Z", fill: true },
+    bolt: { d: "M13.3 2.5a.8.8 0 0 0-1.4-.4L4.7 12.2a.8.8 0 0 0 .65 1.27h5.1l-1.15 7.97a.8.8 0 0 0 1.44.58l7.55-10.4a.8.8 0 0 0-.65-1.27h-5.15l.81-7.85Z", fill: true },
+    check: "m5 12.5 4.5 4.5L19 7",
     copy: "M9 9h10v10H9zM5 15V5h10",
     close: "m7 7 10 10M17 7 7 17"
   };
@@ -17,112 +17,172 @@
     :host { all: initial; }
     *, *::before, *::after { box-sizing: border-box; }
     .paa-card {
-      --paa-bg: #ffffff;
-      --paa-text: #0f1729;
-      --paa-sub: #667085;
-      --paa-line: rgba(15, 23, 41, .08);
-      --paa-soft: #f2f4f7;
-      --paa-soft-hover: #e9edf3;
-      --paa-accent: #3d5afe;
-      --paa-accent-hover: #2f4bf0;
-      --paa-accent-soft: rgba(61, 90, 254, .1);
-      --paa-accent-text: #ffffff;
-      --paa-success: #12b76a;
+      --tds-surface: #ffffff;
+      --tds-grey900: #191f28;
+      --tds-grey700: #4e5968;
+      --tds-grey500: #8b95a1;
+      --tds-grey100: #f2f4f6;
+      --tds-grey200: #e5e8eb;
+      --tds-blue50: #e8f3ff;
+      --tds-blue500: #3182f6;
+      --tds-blue-hover: #2272eb;
+      --tds-green50: #e6f9f1;
+      --tds-green500: #03b26c;
       position: fixed;
       top: 0;
       left: 0;
-      width: min(328px, calc(100vw - 24px));
-      padding: 6px;
-      border-radius: 16px;
-      border: 1px solid var(--paa-line);
-      background: var(--paa-bg);
-      color: var(--paa-text);
-      box-shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 12px 32px -6px rgba(16, 24, 40, .22);
-      font: 500 13px/1.35 "PAA Pretendard Variable", "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", sans-serif;
-      letter-spacing: -0.01em;
+      width: min(344px, calc(100vw - 24px));
+      padding: 10px;
+      border-radius: 20px;
+      background: var(--tds-surface);
+      color: var(--tds-grey900);
+      box-shadow: 0 14px 36px -6px rgba(25, 31, 40, .16), 0 2px 8px rgba(25, 31, 40, .06), 0 0 0 1px rgba(25, 31, 40, .04);
+      font: 500 13px/1.45 "PAA Pretendard Variable", "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      letter-spacing: -0.008em;
+      font-kerning: normal;
+      word-break: keep-all;
       -webkit-font-smoothing: antialiased;
       pointer-events: auto;
       will-change: transform;
-      animation: paa-in 160ms cubic-bezier(.2, .9, .3, 1.2);
+      animation: paa-in 180ms cubic-bezier(.22, 1, .36, 1);
       user-select: none;
     }
     .paa-card[hidden] { display: none; }
     @keyframes paa-in { from { opacity: 0; scale: .96; } to { opacity: 1; scale: 1; } }
-    .paa-row { display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 6px; }
+    .paa-row { display: flex; align-items: center; gap: 11px; padding: 4px 4px 4px 6px; }
     .paa-mark {
-      display: grid; place-items: center; flex: 0 0 32px; width: 32px; height: 32px;
-      border-radius: 10px; color: #fff;
-      background: linear-gradient(140deg, #5b7cff 0%, #3d5afe 45%, #7c4dff 100%);
-      box-shadow: inset 0 0 0 1px rgba(255,255,255,.18);
+      display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px;
+      border-radius: 12px; color: var(--tds-blue500); background: var(--tds-blue50);
     }
     .paa-mark svg { width: 18px; height: 18px; }
     .paa-copy { flex: 1 1 auto; min-width: 0; }
     .paa-card__preview {
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-      font-size: 14px; font-weight: 650; line-height: 1.3; color: var(--paa-text);
+      font-size: 15px; font-weight: 700; line-height: 1.35; letter-spacing: -0.012em;
+      font-variant-numeric: tabular-nums; color: var(--tds-grey900);
+    }
+    .paa-meta-row {
+      margin-top: 1px; display: flex; align-items: center; gap: 5px; min-width: 0;
     }
     .paa-meta {
-      margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-      color: var(--paa-sub); font-size: 11.5px; font-weight: 500;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      color: var(--tds-grey500); font-size: 12px; font-weight: 500; letter-spacing: -0.005em;
     }
+    .paa-flip {
+      flex: 0 0 auto; display: inline-flex; align-items: center; gap: 2px;
+      height: 20px; padding: 0 7px; border-radius: 999px;
+      background: var(--tds-grey100); color: var(--tds-grey700);
+      font-size: 11.5px; font-weight: 600;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+    .paa-flip:hover { background: var(--tds-blue50); color: var(--tds-blue500); }
     button {
       all: unset; box-sizing: border-box; cursor: pointer; font: inherit;
       -webkit-tap-highlight-color: transparent;
     }
-    button:focus-visible { outline: 2px solid var(--paa-accent); outline-offset: 2px; }
+    button:focus-visible { outline: 2px solid var(--tds-blue500); outline-offset: 2px; }
     .paa-card__button--primary {
-      flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-      min-width: 52px; height: 32px; padding: 0 12px; border-radius: 10px;
-      background: var(--paa-accent); color: var(--paa-accent-text);
-      font-size: 13px; font-weight: 650; white-space: nowrap;
-      transition: background-color 120ms ease, transform 120ms ease;
+      flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      min-width: 56px; height: 36px; padding: 0 13px; border-radius: 12px;
+      background: var(--tds-blue500); color: #ffffff;
+      font-size: 13px; font-weight: 700; white-space: nowrap;
+      transition: background-color 140ms ease, transform 120ms cubic-bezier(.22, 1, .36, 1);
     }
-    .paa-card__button--primary:hover { background: var(--paa-accent-hover); }
-    .paa-card__button--primary:active { transform: scale(.97); }
+    .paa-card__button--primary:hover { background: var(--tds-blue-hover); }
+    .paa-card__button--primary:active { transform: scale(.965); }
+    .paa-kbd {
+      display: inline-flex; align-items: center; justify-content: center;
+      height: 19px; padding: 0 5px; border-radius: 5px;
+      background: rgba(255, 255, 255, .22); color: #ffffff;
+      font-size: 11px; font-weight: 600; line-height: 1;
+    }
+    .paa-kbd--soft {
+      background: var(--tds-surface); color: var(--tds-grey500);
+      font-size: 11px; height: 20px; padding: 0 6px; border-radius: 6px;
+    }
     .paa-icon-button {
-      display: grid; place-items: center; flex: 0 0 24px; width: 24px; height: 24px;
-      border-radius: 8px; color: var(--paa-sub);
-      transition: background-color 120ms ease, color 120ms ease;
+      display: grid; place-items: center; flex: 0 0 28px; width: 28px; height: 28px;
+      border-radius: 999px; color: var(--tds-grey500);
+      transition: background-color 140ms ease, color 140ms ease;
     }
-    .paa-icon-button:hover { background: var(--paa-soft); color: var(--paa-text); }
+    .paa-icon-button:hover { background: var(--tds-grey100); color: var(--tds-grey900); }
     .paa-icon-button svg { width: 14px; height: 14px; }
     .paa-fill-all {
-      display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 4px;
-      padding: 9px 10px; border-radius: 11px; background: var(--paa-soft); color: var(--paa-text);
-      font-size: 12.5px; font-weight: 600;
-      transition: background-color 120ms ease;
+      display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 8px;
+      padding: 10px 12px; border-radius: 13px; background: var(--tds-grey100); color: var(--tds-grey900);
+      font-size: 13px; font-weight: 600;
+      transition: background-color 140ms ease, transform 120ms cubic-bezier(.22, 1, .36, 1);
     }
     .paa-fill-all[hidden] { display: none; }
-    .paa-fill-all:hover { background: var(--paa-soft-hover); }
-    .paa-fill-all svg { width: 15px; height: 15px; color: var(--paa-accent); flex: 0 0 auto; }
-    .paa-fill-all span { flex: 1 1 auto; }
+    .paa-fill-all:hover { background: var(--tds-grey200); }
+    .paa-fill-all:active { transform: scale(.98); }
+    .paa-fill-all svg { width: 15px; height: 15px; color: var(--tds-blue500); flex: 0 0 auto; }
+    .paa-fill-all span.paa-fill-all__label { flex: 1 1 auto; text-align: left; }
     .paa-fill-all b {
-      min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center;
-      background: var(--paa-accent-soft); color: var(--paa-accent); font-size: 11.5px; font-weight: 700;
+      min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; display: inline-grid; place-items: center;
+      background: var(--tds-blue50); color: var(--tds-blue500); font-size: 12px; font-weight: 700;
     }
-    .paa-card[data-state="done"] .paa-mark { background: var(--paa-success); }
+    .paa-card[data-state="done"] .paa-mark { background: var(--tds-green50); color: var(--tds-green500); }
     .paa-card[data-state="done"] .paa-card__button--primary,
     .paa-card[data-state="done"] .paa-icon-button,
-    .paa-card[data-state="done"] .paa-fill-all { display: none; }
-    svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .paa-card[data-state="done"] .paa-fill-all,
+    .paa-card[data-state="done"] .paa-flip { display: none; }
+    svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
     @media (prefers-color-scheme: dark) {
       .paa-card {
-        --paa-bg: #1c1f26;
-        --paa-text: #f2f4f7;
-        --paa-sub: #98a2b3;
-        --paa-line: rgba(255, 255, 255, .09);
-        --paa-soft: #262a33;
-        --paa-soft-hover: #2e333d;
-        --paa-accent: #5c76ff;
-        --paa-accent-hover: #6e86ff;
-        --paa-accent-soft: rgba(92, 118, 255, .18);
-        box-shadow: 0 1px 2px rgba(0,0,0,.3), 0 16px 40px -8px rgba(0,0,0,.6);
+        --tds-surface: #17171c;
+        --tds-grey900: #f9fafb;
+        --tds-grey700: #c3c8d1;
+        --tds-grey500: #7e8794;
+        --tds-grey100: #222229;
+        --tds-grey200: #2c2c35;
+        --tds-blue50: rgba(49, 130, 246, .16);
+        --tds-blue500: #3182f6;
+        --tds-blue-hover: #4593fc;
+        --tds-green50: rgba(3, 178, 108, .16);
+        --tds-green500: #1ed48a;
+        box-shadow: 0 18px 44px -8px rgba(0, 0, 0, .68), 0 0 0 1px rgba(255, 255, 255, .08);
       }
     }
     @media (prefers-reduced-motion: reduce) {
       .paa-card { animation: none; }
       .paa-card__button--primary, .paa-fill-all { transition: none; }
     }
+  `;
+
+  const HUD_CSS = `
+    :host { all: initial; }
+    *, *::before, *::after { box-sizing: border-box; }
+    .paa-hud {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 11px 15px;
+      border-radius: 16px;
+      background: rgba(25, 31, 40, .93);
+      color: #ffffff;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, .26);
+      font: 600 13px/1.4 "PAA Pretendard Variable", "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      letter-spacing: -0.008em;
+      pointer-events: auto;
+      user-select: none;
+      animation: paa-hud-in 200ms cubic-bezier(.22, 1, .36, 1);
+    }
+    @keyframes paa-hud-in { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
+    .paa-hud__kbd {
+      display: inline-flex; align-items: center; height: 21px; padding: 0 7px; border-radius: 6px;
+      background: rgba(255, 255, 255, .18); color: #ffffff; font-size: 11.5px; font-weight: 600;
+    }
+    .paa-hud__undo {
+      all: unset; box-sizing: border-box; cursor: pointer;
+      margin-left: 2px; padding: 5px 10px; border-radius: 8px;
+      background: rgba(255, 255, 255, .16); color: #ffffff; font-size: 12px; font-weight: 700;
+      transition: background-color 140ms ease;
+    }
+    .paa-hud__undo:hover { background: rgba(255, 255, 255, .28); }
   `;
 
   function createIcon(name) {
@@ -197,19 +257,47 @@
     const preview = document.createElement("div");
     preview.className = "paa-card__preview";
     preview.textContent = formatPreviewValue(suggestion);
+    const metaRow = document.createElement("div");
+    metaRow.className = "paa-meta-row";
     const meta = document.createElement("div");
     meta.className = "paa-meta";
+    const multiProfile = (state.settings?.profiles?.length || 0) > 1;
     meta.textContent = secureKeyboardField
       ? "보안 입력칸 · 복사 후 Ctrl+V로 붙여넣기"
       : suggestion.kind === "choice"
         ? `${label} 선택`
-        : [label, profileName].filter(Boolean).join(" · ");
-    copy.append(preview, meta);
+        : [label, multiProfile ? profileName : ""].filter(Boolean).join(" · ");
+    metaRow.appendChild(meta);
+
+    if (suggestion.alternateValue && !secureKeyboardField) {
+      const flipButton = document.createElement("button");
+      flipButton.type = "button";
+      flipButton.className = "paa-flip";
+      flipButton.textContent = "순서 ⇄";
+      flipButton.addEventListener("click", () => {
+        const nextVal = suggestion.alternateValue;
+        suggestion.alternateValue = suggestion.rawValue ?? suggestion.value;
+        suggestion.rawValue = nextVal;
+        suggestion.value = nextVal;
+        preview.textContent = formatPreviewValue(suggestion);
+      });
+      metaRow.appendChild(flipButton);
+    }
+
+    copy.append(preview, metaRow);
 
     const fillButton = document.createElement("button");
     fillButton.type = "button";
     fillButton.className = "paa-card__button paa-card__button--primary";
-    fillButton.textContent = secureKeyboardField ? "복사" : suggestion.actionLabel || "입력";
+    const buttonText = secureKeyboardField ? "복사" : suggestion.actionLabel || "입력";
+    fillButton.textContent = buttonText;
+    if (!secureKeyboardField && suggestion.kind !== "choice" && !suggestion.actionLabel) {
+      const kbd = document.createElement("span");
+      kbd.className = "paa-kbd";
+      kbd.setAttribute("aria-hidden", "true");
+      kbd.textContent = "↵";
+      fillButton.appendChild(kbd);
+    }
     fillButton.addEventListener("click", () => void fillSuggestedValue());
 
     const closeButton = document.createElement("button");
@@ -262,10 +350,15 @@
 
       button.replaceChildren(createIcon("bolt"));
       const text = document.createElement("span");
+      text.className = "paa-fill-all__label";
       text.textContent = "빈 칸 한 번에 채우기";
+      const kbd = document.createElement("span");
+      kbd.className = "paa-kbd paa-kbd--soft";
+      kbd.setAttribute("aria-hidden", "true");
+      kbd.textContent = "Alt+Shift+F";
       const count = document.createElement("b");
       count.textContent = String(fields.length);
-      button.append(text, count);
+      button.append(text, kbd, count);
       button.hidden = false;
       syncOverlayTargetPosition(suggestion.element, true);
     }, 40);
@@ -379,6 +472,7 @@
 
   function destroyOverlay() {
     hideOverlay();
+    hideHotkeyHud();
     state.overlayRoot?.remove();
     state.overlayRoot = null;
     state.overlayShadow = null;
@@ -600,16 +694,20 @@
       return 0;
     }
 
+    const snapshot = [];
     let filled = 0;
     for (const field of fields) {
       if (!field.element?.isConnected || ContentApp.hasUserValue?.(field.element)) {
         continue;
       }
+      snapshot.push({ element: field.element, value: field.element.value || "" });
       fillField(field.element, field.value, field.fieldType);
       filled += 1;
     }
 
-    ContentApp.queueAutoAgree();
+    if (snapshot.length) {
+      state.lastFillSnapshot = snapshot;
+    }
     showDoneState(filled);
     return filled;
   }
@@ -777,25 +875,111 @@
 
   function fillPageFields() {
     const fields = findPageFillableFields();
+    const snapshot = [];
     let filled = 0;
     for (const field of fields) {
       if (!field.element?.isConnected || ContentApp.hasUserValue?.(field.element)) {
         continue;
       }
+      snapshot.push({ element: field.element, value: field.element.value || "" });
       fillField(field.element, field.value, field.fieldType);
       filled += 1;
     }
 
-    if (filled > 0) {
-      ContentApp.queueAutoAgree();
+    if (snapshot.length) {
+      state.lastFillSnapshot = snapshot;
     }
+    hideOverlay();
     return filled;
+  }
+
+  function undoLastFill() {
+    const snapshot = state.lastFillSnapshot;
+    if (!Array.isArray(snapshot) || !snapshot.length) {
+      return 0;
+    }
+
+    let restored = 0;
+    for (const item of snapshot) {
+      if (!item.element?.isConnected) {
+        continue;
+      }
+      assignValue(item.element, item.value, null);
+      restored += 1;
+    }
+    state.lastFillSnapshot = null;
+    hideHotkeyHud();
+    return restored;
+  }
+
+  function showHotkeyHud(count) {
+    hideHotkeyHud();
+    if (!document.documentElement) {
+      return;
+    }
+
+    const host = document.createElement("div");
+    host.setAttribute("data-paa-hud", "true");
+    host.style.cssText = [
+      "all: initial !important",
+      "position: fixed !important",
+      "inset: 0 !important",
+      "pointer-events: none !important",
+      "z-index: 2147483647 !important"
+    ].join(";");
+
+    let shadow = null;
+    try {
+      shadow = host.attachShadow({ mode: "closed" });
+    } catch {
+      shadow = null;
+    }
+
+    const mount = shadow || host;
+    const style = document.createElement("style");
+    style.textContent = HUD_CSS;
+
+    const hud = document.createElement("div");
+    hud.className = "paa-hud";
+    hud.setAttribute("role", "status");
+
+    const kbd = document.createElement("span");
+    kbd.className = "paa-hud__kbd";
+    kbd.textContent = "Alt+Shift+F";
+
+    const msg = document.createElement("span");
+    msg.textContent = count > 0 ? `${count}칸을 한 번에 채웠어요` : "채울 빈칸이 없어요";
+
+    hud.append(kbd, msg);
+    if (count > 0 && state.lastFillSnapshot?.length) {
+      const undoBtn = document.createElement("button");
+      undoBtn.type = "button";
+      undoBtn.className = "paa-hud__undo";
+      undoBtn.textContent = "되돌리기";
+      undoBtn.addEventListener("click", () => undoLastFill());
+      hud.appendChild(undoBtn);
+    }
+
+    mount.append(style, hud);
+    document.documentElement.appendChild(host);
+    state.hudRoot = host;
+    state.hudTimer = window.setTimeout(() => hideHotkeyHud(), 3800);
+  }
+
+  function hideHotkeyHud() {
+    window.clearTimeout(state.hudTimer);
+    state.hudTimer = null;
+    state.hudRoot?.remove();
+    state.hudRoot = null;
   }
 
   Object.assign(ContentApp, {
     findPageFillableFields,
     getPageStatus,
     fillPageFields,
+    undoLastFill,
+    showHotkeyHud,
+    hideHotkeyHud,
     renderOverlay,
     ensureOverlay,
     destroyOverlay,

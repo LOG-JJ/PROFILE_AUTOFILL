@@ -2,12 +2,21 @@
   "manifest_version": 3,
   "name": "Profile Autofill Assistant",
   "description": "채용 지원서와 본인인증 양식에 저장한 프로필을 빠르게 채워 줍니다.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "permissions": [
     "storage",
     "scripting",
     "webNavigation"
   ],
+  "commands": {
+    "fill-page-fields": {
+      "suggested_key": {
+        "default": "Alt+Shift+F",
+        "mac": "Alt+Shift+F"
+      },
+      "description": "현재 페이지 빈 칸 한 번에 채우기"
+    }
+  },
   "host_permissions": [
     "<all_urls>"
   ],

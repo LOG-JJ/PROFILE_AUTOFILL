@@ -4,10 +4,27 @@ const path = require("node:path");
 const root = path.resolve(__dirname, "..");
 const popupPath = "/" + require("../manifest.json").action.default_popup;
 const fixture = {
-  enableSuggestions: true, autoAgreeTerms: false, activeProfileId: "qa-personal",
+  enableSuggestions: true, autoAgreeTerms: false, activeProfileId: "qa-default",
   profiles: [
-    { id: "qa-personal", name: "개인 프로필", updatedAt: 1, profile: { fullName: "김민서", email: "minseo@example.com", phone: "01012345678", carrier: "SKT", company: "Antigravity", gender: "여성", birthDate: "1995-03-14", postalCode: "06236", addressLine1: "서울시 강남구 테헤란로 123", addressLine2: "4층 401호" } },
-    { id: "qa-work", name: "업무 프로필", updatedAt: 1, profile: { fullName: "김민서", email: "minseo@antigravity.example", phone: "01087654321", carrier: "KT", company: "Antigravity", gender: "여성", birthDate: "1995-03-14", postalCode: "", addressLine1: "", addressLine2: "" } }
+    {
+      id: "qa-default",
+      name: "내 정보",
+      updatedAt: 1,
+      profile: {
+        fullName: "김민서",
+        englishLastName: "Kim",
+        englishFirstName: "Minseo",
+        email: "minseo@example.com",
+        phone: "01012345678",
+        carrier: "SKT",
+        company: "비바리퍼블리카",
+        gender: "여성",
+        birthDate: "1995-03-14",
+        postalCode: "06236",
+        addressLine1: "서울특별시 강남구 테헤란로 142",
+        addressLine2: "아크플레이스 12층"
+      }
+    }
   ]
 };
 const previewScript = 'globalThis.chrome ||= {}; chrome.storage = { local: { async get(key) { const saved = localStorage.getItem(key); return { [key]: saved ? JSON.parse(saved) : ' + JSON.stringify(fixture) + ' }; }, async set(value) { for (const [key, data] of Object.entries(value)) localStorage.setItem(key, JSON.stringify(data)); } } };';

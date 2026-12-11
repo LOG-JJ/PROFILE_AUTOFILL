@@ -58,8 +58,8 @@
     const activeProfile = profiles.find((profile) => profile.id === rawSettings?.activeProfileId) || profiles[0];
 
     return {
-      enableSuggestions: rawSettings?.enableSuggestions ?? true,
-      autoAgreeTerms: rawSettings?.autoAgreeTerms ?? false,
+      enableSuggestions: true,
+      autoAgreeTerms: false,
       activeProfileId: activeProfile?.id || "",
       profiles,
       profile: activeProfile?.profile || normalizeProfile({})
@@ -135,6 +135,8 @@
     return {
       ...DEFAULT_PROFILE,
       ...(profile || {}),
+      englishLastName: toSafeText(profile?.englishLastName).replace(/\s+/g, " ").trim(),
+      englishFirstName: toSafeText(profile?.englishFirstName).replace(/\s+/g, " ").trim(),
       phone: normalizePhoneNumber(profile?.phone),
       birthDate: normalizeBirthDate(profile?.birthDate)
     };
@@ -147,6 +149,23 @@
 
     if (fieldType === "residentRegistrationDigit") {
       return deriveResidentRegistrationDigit(profile);
+    }
+
+    if (fieldType === "englishFamilyName") {
+      return toSafeText(profile.englishLastName).trim();
+    }
+
+    if (fieldType === "englishGivenName") {
+      return toSafeText(profile.englishFirstName).trim();
+    }
+
+    if (fieldType === "englishFullName") {
+      const first = toSafeText(profile.englishFirstName).trim();
+      const last = toSafeText(profile.englishLastName).trim();
+      if (first && last) {
+        return `${first} ${last}`;
+      }
+      return first || last || "";
     }
 
     if (fieldType === "familyName" || fieldType === "givenName") {

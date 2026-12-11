@@ -9,170 +9,193 @@
   </head>
   <body data-paa-popup-root="true">
     <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <symbol id="i-mark" viewBox="0 0 24 24"><path d="M5 8.5h9M5 13h6M5 17.5h4"/><path d="m17 10.5 1.1 2.4 2.4 1.1-2.4 1.1-1.1 2.4-1.1-2.4-2.4-1.1 2.4-1.1Z" fill="currentColor"/></symbol>
-      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+      <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.3 2.5a.8.8 0 0 0-1.4-.4L4.7 12.2a.8.8 0 0 0 .65 1.27h5.1l-1.15 7.97a.8.8 0 0 0 1.44.58l7.55-10.4a.8.8 0 0 0-.65-1.27h-5.15l.81-7.85Z" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
       <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.2 4.2L19 7"/></symbol>
-      <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z"/></symbol>
-      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8m0-4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16m0 4v-4h-4"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></symbol>
       <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></symbol>
-      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V5h5v2M6.5 7l1 12.5h9L17.5 7M10 11v5m4-5v5"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".8" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2M6.5 7l1 12.5A1.5 1.5 0 0 0 9 21h6a1.5 1.5 0 0 0 1.5-1.5L17.5 7"/></symbol>
     </svg>
 
     <main class="app">
-      <header class="topbar">
-        <div class="brand">
-          <span class="brand-mark" aria-hidden="true"><svg class="icon"><use href="#i-mark"/></svg></span>
-          <span class="brand-name">Autofill</span>
+      <!-- Daystow Seamless Canvas Header -->
+      <header class="ds-header">
+        <input id="profileSelect" name="profileSelect" type="hidden">
+        <div id="profilePicker" class="profile-picker" data-open="false">
+          <button id="profilePickerTrigger" class="ds-brand-btn tds-press" type="button"
+            aria-haspopup="menu" aria-expanded="false" aria-controls="profilePickerMenu">
+            <span class="ds-brand-mark" aria-hidden="true"><svg class="icon"><use href="#i-bolt"/></svg></span>
+            <span id="profilePickerValue" class="ds-brand-word tds-t5">내 정보</span>
+            <span id="profileCountBadge" class="ds-multi-badge tds-num" hidden>2</span>
+            <svg class="icon ds-brand-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+          </button>
+          <div id="profilePickerMenu" class="profile-popover" role="menu" aria-label="프로필 메뉴"></div>
         </div>
-        <p id="saveState" class="save-state" data-state="idle" aria-live="polite">
+
+        <p id="saveState" class="ds-save-text" data-state="idle" aria-live="polite">
           <svg class="icon icon--xs" aria-hidden="true"><use href="#i-check"/></svg>
           <span id="saveStateText">자동 저장</span>
         </p>
       </header>
 
-      <section class="profile-card" aria-label="현재 프로필">
-        <input id="profileSelect" name="profileSelect" type="hidden">
-        <div id="profilePicker" class="profile-picker" data-open="false">
-          <button id="profilePickerTrigger" class="profile-switch" type="button"
-            aria-haspopup="listbox" aria-expanded="false" aria-controls="profilePickerMenu">
-            <span id="profileAvatar" class="avatar" aria-hidden="true">A</span>
-            <span class="profile-switch__copy">
-              <strong id="profilePickerValue" class="profile-switch__name">프로필 없음</strong>
-              <span id="profilePickerMeta" class="profile-switch__meta">정보를 입력하면 바로 저장돼요</span>
-            </span>
-            <svg class="icon icon--sm profile-switch__chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
-          </button>
-          <div id="profilePickerMenu" class="menu" role="listbox" aria-label="저장된 프로필"></div>
-        </div>
-        <button id="createProfileButton" class="icon-button" type="button" aria-label="새 프로필 추가" title="새 프로필 추가">
-          <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
-        </button>
-        <div class="progress" aria-hidden="true"><span id="progressBar" class="progress__bar"></span></div>
-      </section>
+      <div class="ds-main">
+        <!-- Slim Page Notice (Shown ONLY for offline / .dev / unsupported states) -->
+        <section id="pageCard" class="ds-notice" data-state="ready" aria-live="polite" hidden>
+          <span class="ds-notice__left tds-t7">
+            <span id="pageDot" class="ds-dot" aria-hidden="true"></span>
+            <span id="pageTitle" class="ds-notice__text"></span>
+          </span>
+          <button id="pageAction" class="ds-notice__btn tds-caption tds-press" type="button" hidden>다시 연결</button>
+        </section>
 
-      <section id="pageCard" class="page-card" data-state="checking" aria-live="polite">
-        <span class="page-card__icon" aria-hidden="true"><svg class="icon icon--sm"><use href="#i-bolt"/></svg></span>
-        <span class="page-card__copy">
-          <strong id="pageTitle">이 페이지 확인 중</strong>
-          <span id="pageMeta">잠시만요</span>
-        </span>
-        <button id="pageAction" class="pill-button" type="button" hidden>모두 채우기</button>
-      </section>
+        <!-- Main Borderless 24px Card -->
+        <section class="ds-card">
+          <nav class="ds-segment-track" role="tablist" aria-label="정보 구분">
+            <button id="tab-basic" class="ds-segment-btn tds-t7" type="button" role="tab"
+              aria-selected="true" aria-controls="panel-basic" data-tab="basic">
+              기본 정보 <span id="basicCount" class="ds-segment-count tds-num">0</span>
+            </button>
+            <button id="tab-address" class="ds-segment-btn tds-t7" type="button" role="tab"
+              aria-selected="false" aria-controls="panel-address" data-tab="address" tabindex="-1">
+              주소 <span id="addressCount" class="ds-segment-count tds-num">0</span>
+            </button>
+          </nav>
 
-      <nav class="tabs" role="tablist" aria-label="편집 영역">
-        <button id="tab-basic" class="tab" type="button" role="tab" aria-selected="true" aria-controls="panel-basic" data-tab="basic">기본 정보</button>
-        <button id="tab-address" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-address" data-tab="address" tabindex="-1">주소</button>
-        <button id="tab-settings" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-settings" data-tab="settings" tabindex="-1">설정</button>
-      </nav>
-
-      <form id="profile-form" class="panels" autocomplete="off" novalidate>
-        <div id="editorScroll" class="panel-scroll">
-          <section id="panel-basic" class="panel" role="tabpanel" aria-labelledby="tab-basic" data-panel="basic">
-            <div class="field-grid">
-              <label class="field" for="fullName">
-                <span class="field__label">이름</span>
-                <input id="fullName" name="fullName" placeholder="홍길동" autocomplete="off">
-              </label>
-              <label class="field" for="phone">
-                <span class="field__label">휴대폰</span>
-                <input id="phone" name="phone" type="tel" inputmode="numeric" maxlength="13" placeholder="010-0000-0000" autocomplete="off">
-              </label>
-            </div>
-            <div class="field-grid field-grid--wide-first">
-              <label class="field" for="email">
-                <span class="field__label">이메일</span>
-                <input id="email" name="email" type="email" placeholder="name@example.com" autocomplete="off" spellcheck="false">
-              </label>
-              <label class="field" for="company">
-                <span class="field__label">회사</span>
-                <input id="company" name="company" placeholder="회사명" autocomplete="off">
-              </label>
-            </div>
-
-            <div class="field">
-              <span id="carrierLabel" class="field__label">통신사</span>
-              <input id="carrier" name="carrier" type="hidden">
-              <div class="chip-row" role="radiogroup" aria-labelledby="carrierLabel">
-                <button class="chip" type="button" role="radio" aria-checked="false" data-carrier="SKT">SKT</button>
-                <button class="chip" type="button" role="radio" aria-checked="false" data-carrier="KT">KT</button>
-                <button class="chip" type="button" role="radio" aria-checked="false" data-carrier="LGU+">LG U+</button>
-                <button id="carrierMvno" class="chip chip--toggle" type="button" aria-pressed="false">
-                  <svg class="icon icon--xs" aria-hidden="true"><use href="#i-check"/></svg>알뜰폰
-                </button>
-              </div>
-            </div>
-
-            <div class="field-grid">
-              <div class="field">
-                <span id="genderLabel" class="field__label">성별</span>
-                <input id="gender" name="gender" type="hidden">
-                <div class="segmented" role="radiogroup" aria-labelledby="genderLabel">
-                  <button class="segmented__item" type="button" role="radio" aria-checked="false" data-gender="남성">남성</button>
-                  <button class="segmented__item" type="button" role="radio" aria-checked="false" data-gender="여성">여성</button>
+          <form id="profile-form" autocomplete="off" novalidate>
+            <!-- Basic Info Panel -->
+            <div id="panel-basic" class="ds-form" role="tabpanel" aria-labelledby="tab-basic" data-panel="basic">
+              <div class="ds-grid-2">
+                <div class="ds-field">
+                  <label class="ds-label tds-t7" for="fullName">이름</label>
+                  <div class="ds-input-box">
+                    <input class="ds-input tds-t6" id="fullName" name="fullName" placeholder="홍길동" autocomplete="off">
+                    <button class="ds-copy-btn tds-press" type="button" data-copy="fullName">복사</button>
+                  </div>
+                </div>
+                <div class="ds-field">
+                  <span id="genderLabel" class="ds-label tds-t7">성별</span>
+                  <input id="gender" name="gender" type="hidden">
+                  <div class="ds-pills ds-pills--pair" role="radiogroup" aria-labelledby="genderLabel">
+                    <button class="ds-pill tds-t7 tds-press" type="button" role="radio" aria-checked="false" data-gender="남성">남성</button>
+                    <button class="ds-pill tds-t7 tds-press" type="button" role="radio" aria-checked="false" data-gender="여성">여성</button>
+                  </div>
                 </div>
               </div>
-              <label class="field" for="birthDate">
-                <span class="field__label">생년월일</span>
-                <input id="birthDate" name="birthDate" inputmode="numeric" maxlength="10" placeholder="1995.03.14" autocomplete="off">
-              </label>
+
+              <div class="ds-grid-2">
+                <div class="ds-field">
+                  <label class="ds-label tds-t7" for="englishLastName">영문 성</label>
+                  <div class="ds-input-box">
+                    <input class="ds-input tds-t6" id="englishLastName" name="englishLastName" placeholder="Kim" spellcheck="false" autocomplete="off">
+                    <button class="ds-copy-btn tds-press" type="button" data-copy="englishLastName">복사</button>
+                  </div>
+                </div>
+                <div class="ds-field">
+                  <label class="ds-label tds-t7" for="englishFirstName">영문 이름</label>
+                  <div class="ds-input-box">
+                    <input class="ds-input tds-t6" id="englishFirstName" name="englishFirstName" placeholder="Minseo" spellcheck="false" autocomplete="off">
+                    <button class="ds-copy-btn tds-press" type="button" data-copy="englishFirstName">복사</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ds-grid-2">
+                <div class="ds-field">
+                  <label class="ds-label tds-t7" for="phone">휴대폰</label>
+                  <div class="ds-input-box">
+                    <input class="ds-input tds-t6 tds-num" id="phone" name="phone" type="tel" inputmode="numeric" maxlength="13" placeholder="010-0000-0000" autocomplete="off">
+                    <button class="ds-copy-btn tds-press" type="button" data-copy="phone">복사</button>
+                  </div>
+                </div>
+                <div class="ds-field">
+                  <label class="ds-label tds-t7" for="birthDate">생년월일</label>
+                  <div class="ds-input-box">
+                    <input class="ds-input tds-t6 tds-num" id="birthDate" name="birthDate" inputmode="numeric" maxlength="10" placeholder="1995.03.14" autocomplete="off">
+                    <button class="ds-copy-btn tds-press" type="button" data-copy="birthDate">복사</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ds-grid-wide">
+                <div class="ds-field">
+                  <label class="ds-label tds-t7" for="email">이메일</label>
+                  <div class="ds-input-box">
+                    <input class="ds-input tds-t6" id="email" name="email" type="email" placeholder="name@example.com" spellcheck="false" autocomplete="off">
+                    <button class="ds-copy-btn tds-press" type="button" data-copy="email">복사</button>
+                  </div>
+                </div>
+                <div class="ds-field">
+                  <label class="ds-label tds-t7" for="company">회사</label>
+                  <div class="ds-input-box">
+                    <input class="ds-input tds-t6" id="company" name="company" placeholder="선택 입력" autocomplete="off">
+                    <button class="ds-copy-btn tds-press" type="button" data-copy="company">복사</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ds-field">
+                <span id="carrierLabel" class="ds-label tds-t7">통신사</span>
+                <input id="carrier" name="carrier" type="hidden">
+                <div class="ds-pills" role="radiogroup" aria-labelledby="carrierLabel">
+                  <button class="ds-pill tds-t7 tds-press" type="button" role="radio" aria-checked="false" data-carrier="SKT">SKT</button>
+                  <button class="ds-pill tds-t7 tds-press" type="button" role="radio" aria-checked="false" data-carrier="KT">KT</button>
+                  <button class="ds-pill tds-t7 tds-press" type="button" role="radio" aria-checked="false" data-carrier="LGU+">LG U+</button>
+                  <button id="carrierMvno" class="ds-pill ds-pill--mvno tds-t7 tds-press" type="button" aria-pressed="false">
+                    <svg class="icon icon--xs" aria-hidden="true"><use href="#i-check"/></svg>알뜰폰
+                  </button>
+                </div>
+              </div>
             </div>
-          </section>
 
-          <section id="panel-address" class="panel" role="tabpanel" aria-labelledby="tab-address" data-panel="address" hidden>
-            <label class="field field--narrow" for="postalCode">
-              <span class="field__label">우편번호</span>
-              <input id="postalCode" name="postalCode" inputmode="numeric" maxlength="6" placeholder="06236" autocomplete="off">
-            </label>
-            <label class="field" for="addressLine1">
-              <span class="field__label">주소</span>
-              <input id="addressLine1" name="addressLine1" placeholder="도로명 주소" autocomplete="off">
-            </label>
-            <label class="field" for="addressLine2">
-              <span class="field__label">상세 주소</span>
-              <input id="addressLine2" name="addressLine2" placeholder="동, 호수 등" autocomplete="off">
-            </label>
-            <p class="hint">주소 검색 창(카카오·도로명주소)에서도 저장한 주소를 추천해요.</p>
-          </section>
-
-          <section id="panel-settings" class="panel" role="tabpanel" aria-labelledby="tab-settings" data-panel="settings" hidden>
-            <div class="group">
-              <label class="toggle-row" for="enableSuggestions">
-                <span class="toggle-row__copy">
-                  <strong id="suggestionsLabel">입력 추천</strong>
-                  <span id="suggestionsHelp">입력칸을 누르면 저장한 정보를 바로 제안해요</span>
-                </span>
-                <span class="switch"><input id="enableSuggestions" name="enableSuggestions" type="checkbox" role="switch" aria-labelledby="suggestionsLabel" aria-describedby="suggestionsHelp"><span class="switch__track"></span></span>
-              </label>
-              <label class="toggle-row" for="autoAgreeTerms">
-                <span class="toggle-row__copy">
-                  <strong id="autoAgreeLabel">약관 자동 동의</strong>
-                  <span id="autoAgreeHelp">'전체 동의' 체크박스를 자동으로 선택해요</span>
-                </span>
-                <span class="switch"><input id="autoAgreeTerms" name="autoAgreeTerms" type="checkbox" role="switch" aria-labelledby="autoAgreeLabel" aria-describedby="autoAgreeHelp"><span class="switch__track"></span></span>
-              </label>
+            <!-- Address Panel -->
+            <div id="panel-address" class="ds-form" role="tabpanel" aria-labelledby="tab-address" data-panel="address" hidden>
+              <div class="ds-field ds-field--narrow">
+                <label class="ds-label tds-t7" for="postalCode">우편번호</label>
+                <div class="ds-input-box">
+                  <input class="ds-input tds-t6 tds-num" id="postalCode" name="postalCode" inputmode="numeric" maxlength="6" placeholder="06236" autocomplete="off">
+                  <button class="ds-copy-btn tds-press" type="button" data-copy="postalCode">복사</button>
+                </div>
+              </div>
+              <div class="ds-field">
+                <label class="ds-label tds-t7" for="addressLine1">도로명 주소</label>
+                <div class="ds-input-box">
+                  <input class="ds-input tds-t6" id="addressLine1" name="addressLine1" placeholder="도로명 주소를 입력해 주세요" autocomplete="off">
+                  <button class="ds-copy-btn tds-press" type="button" data-copy="addressLine1">복사</button>
+                </div>
+              </div>
+              <div class="ds-field">
+                <label class="ds-label tds-t7" for="addressLine2">상세 주소</label>
+                <div class="ds-input-box">
+                  <input class="ds-input tds-t6" id="addressLine2" name="addressLine2" placeholder="동, 호수 등 상세 주소" autocomplete="off">
+                  <button class="ds-copy-btn tds-press" type="button" data-copy="addressLine2">복사</button>
+                </div>
+              </div>
+              <p class="ds-tip tds-t7">
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#i-info"/></svg>
+                <span>카카오·도로명주소 검색창에서도 저장한 주소를 바로 추천해요.</span>
+              </p>
             </div>
+          </form>
+        </section>
 
-            <div class="group">
-              <label class="field" for="profileName">
-                <span class="field__label">프로필 이름</span>
-                <input id="profileName" name="profileName" placeholder="예: 개인, 회사 지원용" autocomplete="off">
-              </label>
-              <button id="deleteProfileButton" class="danger-button" type="button">
-                <svg class="icon icon--sm" aria-hidden="true"><use href="#i-trash"/></svg>
-                <span id="deleteProfileLabel">이 프로필 삭제</span>
-              </button>
-            </div>
+        <!-- Quiet 1-Line Canvas Footer -->
+        <footer class="ds-canvas-foot tds-caption">
+          <span class="ds-canvas-foot__item">전체 채우기 <span class="kbd">Alt+Shift+F</span></span>
+          <span class="ds-canvas-foot__item"><svg class="icon icon--xs" aria-hidden="true"><use href="#i-lock"/></svg>이 브라우저에만 저장</span>
+        </footer>
+      </div>
 
-            <p class="privacy-note">
-              <svg class="icon icon--xs" aria-hidden="true"><use href="#i-lock"/></svg>
-              모든 정보는 이 브라우저에만 저장되고 외부로 전송되지 않아요.
-            </p>
-          </section>
-        </div>
-      </form>
+      <!-- Toast -->
+      <p id="status" class="ds-toast tds-t7" role="status" aria-live="polite" data-state="idle"></p>
 
-      <p id="status" class="toast" role="status" aria-live="polite" data-state="idle"></p>
+      <!-- Daystow Bottom Sheet (Profile Add / Rename / Delete) -->
+      <div id="sheetLayer" class="ds-sheet-layer" aria-hidden="true">
+        <div id="sheetScrim" class="ds-sheet-scrim"></div>
+        <div id="sheetContent" class="ds-sheet" role="dialog" aria-modal="true"></div>
+      </div>
     </main>
 
     <script src="../shared/site-policy.js"></script>

@@ -84,15 +84,136 @@
 
     const autocompleteFieldType = getAutocompleteProfileFieldType(element);
     if (autocompleteFieldType) {
-      const autocompleteValue = ContentApp.getProfileValueForField(autocompleteFieldType, profile);
-      if (autocompleteValue && !isIncompatibleNameScript(element, autocompleteFieldType, autocompleteValue)) {
-        return buildSuggestion(element, autocompleteFieldType, autocompleteValue);
+      const resolvedAutocompleteType = resolveEnglishNameFieldType(element, autocompleteFieldType, profile);
+      const autocompleteSuggestion = buildResolvedNameOrStandardSuggestion(element, resolvedAutocompleteType, profile);
+      if (autocompleteSuggestion) {
+        return autocompleteSuggestion;
       }
     }
 
     const fieldType = inferFieldType(element);
     if (!fieldType) {
       return null;
+    }
+
+    const resolvedFieldType = resolveEnglishNameFieldType(element, fieldType, profile);
+    return buildResolvedNameOrStandardSuggestion(element, resolvedFieldType, profile);
+  }
+
+  const NAME_FIELD_TYPES = new Set([
+    "fullName",
+    "familyName",
+    "givenName",
+    "englishFullName",
+    "englishFamilyName",
+    "englishGivenName"
+  ]);
+  const ENGLISH_NAME_HINT = /(영문|영어|english|roman|passport|여권|eng_?name|engnm|en_?name|eng_?first|eng_?last|eng_?family|eng_?given)/i;
+  const KOREAN_SURNAME_ROMAN_EXAMPLE = /\b(?:hong|kim|gim|lee|yi|park|bak|choi|choe|jung|jeong|kang|gang|cho|jo|yoon|yun|jang|chang|lim|im|han|shin|sin|seo|suh|kwon|gwon|hwang|ahn|an|song|yoo|yu|jeon|jun|go|ko|moon|mun|yang|son|bae|baek|paik|heo|huh|nam|shim|sim|noh|no|ha)\s+[a-z]{2,}/i;
+  const LAST_FIRST_ORDER_HINT = /(성\s*[·/,+\-\s]*이름|last\s*[·/,+\-\s]*first|family\s*[·/,+\-\s]*given|surname\s*[·/,+\-\s]*first|여권|passport)/i;
+  const FIRST_LAST_ORDER_HINT = /(이름\s*[·/,+\-\s]*성|first\s*[·/,+\-\s]*last|given\s*[·/,+\-\s]*family)/i;
+
+  function isEnglishNameHint(element) {
+    const hint = ContentApp.normalizeLooseToken(getOwnHintText(element));
+    return Boolean(hint && ENGLISH_NAME_HINT.test(hint));
+  }
+
+  function hasEnglishProfileName(profile) {
+    return Boolean(
+      ContentApp.toSafeText(profile?.englishFirstName).trim() ||
+      ContentApp.toSafeText(profile?.englishLastName).trim()
+    );
+  }
+
+  function isEnglishOnlySplitNameLabel(element) {
+    const label = ContentApp.toSafeText(readLabelText(element) || element.placeholder || element.getAttribute?.("aria-label")).trim();
+    if (!label || /[가-힣]/.test(label)) {
+      return false;
+    }
+    return /(first|given|last|family|sur)\s*name/i.test(label);
+  }
+
+  function resolveEnglishNameFieldType(element, fieldType, profile) {
+    if (!fieldType) {
+      return fieldType;
+    }
+
+    if (fieldType === "englishFullName" || fieldType === "englishFamilyName" || fieldType === "englishGivenName") {
+      return fieldType;
+    }
+
+    if (isEnglishNameHint(element)) {
+      if (fieldType === "familyName") return "englishFamilyName";
+      if (fieldType === "givenName") return "englishGivenName";
+      if (fieldType === "fullName") return "englishFullName";
+    }
+
+    if (hasEnglishProfileName(profile) && isEnglishOnlySplitNameLabel(element)) {
+      if (fieldType === "familyName" && ContentApp.toSafeText(profile?.englishLastName).trim()) {
+        return "englishFamilyName";
+      }
+      if (fieldType === "givenName" && ContentApp.toSafeText(profile?.englishFirstName).trim()) {
+        return "englishGivenName";
+      }
+    }
+
+    return fieldType;
+  }
+
+  function formatEnglishFullNameForElement(element, profile) {
+    const first = ContentApp.toSafeText(profile?.englishFirstName).trim();
+    const last = ContentApp.toSafeText(profile?.englishLastName).trim();
+    if (!first && !last) {
+      return { value: "", alternateValue: "" };
+    }
+    if (!first || !last) {
+      const single = first || last;
+      return { value: single, alternateValue: "" };
+    }
+
+    const rawHint = [
+      element?.placeholder,
+      readLabelText(element),
+      element?.getAttribute?.("aria-label"),
+      element?.getAttribute?.("title"),
+      readNearbyText(element).slice(0, 80)
+    ].filter(Boolean).join(" ");
+
+    let lastFirst = false;
+    if (FIRST_LAST_ORDER_HINT.test(rawHint)) {
+      lastFirst = false;
+    } else if (LAST_FIRST_ORDER_HINT.test(rawHint) || KOREAN_SURNAME_ROMAN_EXAMPLE.test(rawHint)) {
+      lastFirst = true;
+    }
+
+    const placeholder = ContentApp.toSafeText(element?.placeholder);
+    const uppercase = /대문자|uppercase|all\s*caps/i.test(rawHint) || /\b[A-Z]{2,}\s+[A-Z]{2,}\b/.test(placeholder);
+
+    let primary = lastFirst ? `${last} ${first}` : `${first} ${last}`;
+    let alternate = lastFirst ? `${first} ${last}` : `${last} ${first}`;
+    if (uppercase) {
+      primary = primary.toUpperCase();
+      alternate = alternate.toUpperCase();
+    }
+
+    return { value: primary, alternateValue: alternate };
+  }
+
+  function buildResolvedNameOrStandardSuggestion(element, fieldType, profile) {
+    if (!fieldType) {
+      return null;
+    }
+
+    if (fieldType === "englishFullName") {
+      const formatted = formatEnglishFullNameForElement(element, profile);
+      if (!formatted.value || isIncompatibleNameScript(element, fieldType, formatted.value)) {
+        return null;
+      }
+      const suggestion = buildSuggestion(element, fieldType, formatted.value);
+      if (formatted.alternateValue) {
+        suggestion.alternateValue = formatted.alternateValue;
+      }
+      return suggestion;
     }
 
     const value = ContentApp.getProfileValueForField(fieldType, profile);
@@ -102,8 +223,6 @@
 
     return buildSuggestion(element, fieldType, value);
   }
-
-  const NAME_FIELD_TYPES = new Set(["fullName", "familyName", "givenName"]);
 
   // "영문 이름" / "한자 성명" fields must not receive a Hangul name.
   function isIncompatibleNameScript(element, fieldType, value) {
@@ -117,7 +236,7 @@
     }
 
     const hasHangul = /[가-힣]/.test(ContentApp.toSafeText(value));
-    return hasHangul && /(영문|영어|english|roman|passport|여권)/.test(hint);
+    return hasHangul && ENGLISH_NAME_HINT.test(hint);
   }
 
   // Text that belongs to this field only: its attributes, its label and the
@@ -147,7 +266,7 @@
       return false;
     }
 
-    if (["fullName", "familyName", "givenName", "phone", "email", "birthDate", "addressLine1", "addressLine2", "postalCode"].includes(fieldType) &&
+    if (["fullName", "familyName", "givenName", "englishFullName", "englishFamilyName", "englishGivenName", "phone", "email", "birthDate", "addressLine1", "addressLine2", "postalCode"].includes(fieldType) &&
         OTHER_PARTY_HINT.test(hint.replace(/familyname/g, ""))) {
       return true;
     }
@@ -248,27 +367,46 @@
     );
   }
 
-  // Korean forms sometimes split "성" and "이름" into two inputs. The "이름"
-  // input then only wants the given name.
+  // Korean forms sometimes split "성" and "이름" (or "영문 성" and "영문 이름")
+  // into two inputs. The "이름" input then only wants the given name.
   function adjustSplitNameFieldType(element, fieldType) {
-    if (fieldType !== "fullName") {
+    const englishHint = isEnglishNameHint(element);
+
+    if (fieldType === "familyName" && englishHint) {
+      return "englishFamilyName";
+    }
+    if (fieldType === "givenName" && englishHint) {
+      return "englishGivenName";
+    }
+
+    if (fieldType !== "fullName" && fieldType !== "englishFullName") {
       return fieldType;
     }
+
+    const isEnglish = fieldType === "englishFullName" || englishHint;
 
     let current = element.parentElement;
     for (let depth = 0; current && current !== document.body && depth < 6; depth += 1) {
       const controls = Array.from(current.querySelectorAll("input, textarea"))
         .filter((control) => control !== element && control.type !== "hidden");
       if (controls.length > 0) {
-        if (controls.length <= 3 && controls.some((control) => inferDirectProfileFieldType(control) === "familyName")) {
-          return "givenName";
+        const hasSiblingFamily = controls.length <= 3 && controls.some((control) => {
+          const direct = inferDirectProfileFieldType(control);
+          if (direct === "familyName" || direct === "englishFamilyName") {
+            return true;
+          }
+          const siblingHint = ContentApp.normalizeLooseToken(getOwnHintText(control));
+          return /(영문성|영어성|englishlastname|englishfamilyname|englastname|^성$)/.test(siblingHint);
+        });
+        if (hasSiblingFamily) {
+          return isEnglish ? "englishGivenName" : "givenName";
         }
-        return fieldType;
+        return isEnglish ? "englishFullName" : fieldType;
       }
       current = current.parentElement;
     }
 
-    return fieldType;
+    return isEnglish ? "englishFullName" : fieldType;
   }
 
   function collectTokens(element) {
@@ -1400,8 +1538,11 @@
     const bestMatches = new Map();
 
     for (const element of elements) {
-      const fieldType = getAutocompleteProfileFieldType(element) || inferFieldType(element);
-      const fieldValue = ContentApp.getProfileValueForField(fieldType, profile);
+      const rawType = getAutocompleteProfileFieldType(element) || inferFieldType(element);
+      const fieldType = resolveEnglishNameFieldType(element, rawType, profile);
+      const fieldValue = fieldType === "englishFullName"
+        ? formatEnglishFullNameForElement(element, profile).value
+        : ContentApp.getProfileValueForField(fieldType, profile);
       if (!fieldType || !fieldValue || isIncompatibleNameScript(element, fieldType, fieldValue)) {
         continue;
       }
@@ -1517,6 +1658,7 @@
     isSiteSearchInput,
     isForeignProfileField,
     isIncompatibleNameScript,
+    formatEnglishFullNameForElement,
     getOwnHintText,
     getElementRootScope,
     rankFieldCandidate,

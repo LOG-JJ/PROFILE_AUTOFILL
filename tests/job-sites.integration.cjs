@@ -218,3 +218,66 @@ test('form-less fill-all scope does not swallow neighbouring forms', () => {
     assert.deepEqual(Array.from(fields, f => f.fieldType).sort(), ['fullName', 'phone']);
   } finally { closeWindow(dom); }
 });
+
+test('English split names fill First/Last, order hints, uppercase passport format, and flip order', () => {
+  const engProfile = { ...PROFILE, englishLastName: 'Kim', englishFirstName: 'Minseo' };
+  const { dom, w, app } = setup('https://company.example.com/apply', `<form>
+    <div><label for="el">영문 성</label><input id="el" name="engLastName">
+         <label for="ef">영문 이름</label><input id="ef" name="engFirstName"></div>
+    <div><label for="e1">영문 이름</label><input id="e1" name="engName1" placeholder="예: Gildong Hong"></div>
+    <div><label for="e2">여권 영문명</label><input id="e2" name="engName2" placeholder="예: HONG GILDONG"></div>
+    <div><label for="e3">영문 이름</label><input id="e3" name="engName3" placeholder="성 이름 순서로 입력"></div>
+    <div><label for="e4">English Name</label><input id="e4" name="engName4"></div>
+  </form>`);
+  try {
+    const get = id => w.document.getElementById(id);
+    assert.equal(app.inferSuggestion(get('el'), engProfile).rawValue, 'Kim');
+    assert.equal(app.inferSuggestion(get('ef'), engProfile).rawValue, 'Minseo');
+    assert.equal(app.inferSuggestion(get('e1'), engProfile).rawValue, 'Minseo Kim');
+    assert.equal(app.inferSuggestion(get('e2'), engProfile).rawValue, 'KIM MINSEO');
+    assert.equal(app.inferSuggestion(get('e3'), engProfile).rawValue, 'Kim Minseo');
+    const plain = app.inferSuggestion(get('e4'), engProfile);
+    assert.equal(plain.rawValue, 'Minseo Kim');
+    assert.equal(plain.alternateValue, 'Kim Minseo');
+
+    app.state.activeElement = get('e4');
+    app.state.activeSuggestion = plain;
+    app.renderOverlay(plain, get('e4'));
+    const flip = app.state.overlay.querySelector('.paa-flip');
+    assert.ok(flip);
+    flip.click();
+    assert.equal(app.state.activeSuggestion.rawValue, 'Kim Minseo');
+  } finally { closeWindow(dom); }
+});
+
+test('Greenhouse uses saved English first/last names when available', () => {
+  const engProfile = { ...PROFILE, englishLastName: 'Kim', englishFirstName: 'Minseo' };
+  const { dom, w, app } = setup('https://job-boards.greenhouse.io/acme/jobs/1', fixture('greenhouse-apply.html'));
+  try {
+    assert.equal(app.inferSuggestion(w.document.getElementById('first_name'), engProfile).rawValue, 'Minseo');
+    assert.equal(app.inferSuggestion(w.document.getElementById('last_name'), engProfile).rawValue, 'Kim');
+  } finally { closeWindow(dom); }
+});
+
+test('Enter fills focused suggestion and Alt+Shift+F fills page with Undo support', async () => {
+  const { dom, w, app } = setup('https://company.ninehire.site/job_posting/abc/apply', fixture('ninehire-apply.html'), { main: true });
+  try {
+    await new Promise(resolve => setTimeout(resolve, 40));
+    const [nameInput, emailInput, phoneInput] = w.document.querySelectorAll('input');
+
+    nameInput.focus();
+    nameInput.dispatchEvent(new w.FocusEvent('focusin', { bubbles: true }));
+    assert.equal(app.state.overlay.hidden, false);
+    w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(nameInput.value, '김민서');
+
+    w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'F', code: 'KeyF', altKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+    assert.equal(emailInput.value, 'minseo@example.com');
+    assert.equal(phoneInput.value, '01012345678');
+    assert.ok(app.state.hudRoot);
+    assert.equal(app.undoLastFill(), 2);
+    assert.equal(emailInput.value, '');
+    assert.equal(phoneInput.value, '');
+  } finally { closeWindow(dom); }
+});

@@ -2,9 +2,11 @@
   const PopupApp = globalScope.ProfileAutofillPopup || (globalScope.ProfileAutofillPopup = {});
 
   PopupApp.STORAGE_KEY = "profileAutofillSettings";
-  PopupApp.DEFAULT_STATUS_MESSAGE = "저장하면 자동입력에 바로 반영됩니다.";
+  PopupApp.DEFAULT_STATUS_MESSAGE = "입력하면 자동으로 저장돼요.";
   PopupApp.PROFILE_FIELDS = [
     "fullName",
+    "englishLastName",
+    "englishFirstName",
     "email",
     "phone",
     "carrier",
@@ -18,6 +20,8 @@
 
   PopupApp.DEFAULT_PROFILE = Object.freeze({
     fullName: "",
+    englishLastName: "",
+    englishFirstName: "",
     email: "",
     phone: "",
     carrier: "",

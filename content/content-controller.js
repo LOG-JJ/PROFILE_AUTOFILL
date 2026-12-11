@@ -223,11 +223,42 @@
     }
 
     handleKeyDown(event) {
+      if (
+        event.altKey &&
+        event.shiftKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        (event.code === "KeyF" || String(event.key || "").toLowerCase() === "f")
+      ) {
+        event.preventDefault();
+        const filled = ContentApp.fillPageFields?.() || 0;
+        ContentApp.showHotkeyHud?.(filled);
+        return;
+      }
+
+      if (
+        event.key === "Enter" &&
+        !event.isComposing &&
+        !event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.shiftKey &&
+        state.activeSuggestion &&
+        state.overlay &&
+        !state.overlay.hidden
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        void ContentApp.fillSuggestedValue?.();
+        return;
+      }
+
       if (event.key !== "Escape") {
         return;
       }
 
       ContentApp.dismissActiveChoiceSuggestion?.();
+      ContentApp.hideHotkeyHud?.();
       state.activeElement = null;
       ContentApp.hideOverlay();
     }

@@ -34,8 +34,8 @@
 
       return {
         ...DEFAULT_SETTINGS,
-        enableSuggestions: rawSettings?.enableSuggestions ?? DEFAULT_SETTINGS.enableSuggestions,
-        autoAgreeTerms: rawSettings?.autoAgreeTerms ?? DEFAULT_SETTINGS.autoAgreeTerms,
+        enableSuggestions: true,
+        autoAgreeTerms: false,
         activeProfileId: activeProfile?.id || "",
         profiles
       };
@@ -83,6 +83,8 @@
       return {
         ...DEFAULT_PROFILE,
         ...(rawProfile || {}),
+        englishLastName: String(rawProfile?.englishLastName || "").replace(/\s+/g, " ").trim(),
+        englishFirstName: String(rawProfile?.englishFirstName || "").replace(/\s+/g, " ").trim(),
         phone: ProfileDomainService.normalizePhoneNumber(rawProfile?.phone || ""),
         birthDate: ProfileDomainService.normalizeBirthDate(rawProfile?.birthDate || "")
       };
@@ -127,8 +129,11 @@
 
     static getNextProfileName(existingProfiles) {
       const nameSet = new Set((existingProfiles || []).map((profile) => ProfileDomainService.sanitizeProfileName(profile.name)));
-      let index = 1;
+      if (!nameSet.size) {
+        return "내 정보";
+      }
 
+      let index = 1;
       while (nameSet.has(`프로필 ${index}`)) {
         index += 1;
       }

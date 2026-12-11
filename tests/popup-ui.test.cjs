@@ -47,26 +47,49 @@ async function openPopup(initial, page = { alive: true, count: 3 }, url = 'https
 
 const sample = {
   enableSuggestions: true, autoAgreeTerms: false, activeProfileId: 'p1',
-  profiles: [{ id: 'p1', name: '개인 프로필', profile: { fullName: '김민서', email: 'minseo@example.com', phone: '01012345678', carrier: 'KT 알뜰폰', gender: '여성', birthDate: '1995-03-14' } }]
+  profiles: [{
+    id: 'p1',
+    name: '내 정보',
+    profile: {
+      fullName: '김민서',
+      englishLastName: 'Kim',
+      englishFirstName: 'Minseo',
+      email: 'minseo@example.com',
+      phone: '01012345678',
+      carrier: 'KT 알뜰폰',
+      gender: '여성',
+      birthDate: '1995-03-14'
+    }
+  }]
 };
 
-test('popup renders the saved profile with formatted values and chip state', async () => {
+test('popup renders the saved profile with English name fields, formatted values and chip state', async () => {
   const { dom, w, $ } = await openPopup(sample);
   try {
     assert.equal($('fullName').value, '김민서');
+    assert.equal($('englishLastName').value, 'Kim');
+    assert.equal($('englishFirstName').value, 'Minseo');
     assert.equal($('phone').value, '010-1234-5678');
     assert.equal($('birthDate').value, '1995.03.14');
     assert.equal(w.document.querySelector('[data-carrier="KT"]').getAttribute('aria-checked'), 'true');
     assert.equal($('carrierMvno').getAttribute('aria-pressed'), 'true');
     assert.equal(w.document.querySelector('[data-gender="여성"]').getAttribute('aria-checked'), 'true');
-    assert.equal($('profileAvatar').textContent, '김');
-    assert.equal($('pageTitle').textContent, '입력할 수 있는 칸 3개');
+    assert.equal($('profilePickerValue').textContent, '김민서');
+    assert.equal($('profileCountBadge').hidden, true);
+    // Normal page hides the slim notice strip and removes hero/settings clutter.
+    assert.equal($('pageCard').hidden, true);
+    assert.equal($('autoAgreeTerms'), null);
+    assert.equal($('enableSuggestions'), null);
   } finally { dom.window.close(); }
 });
 
-test('typing autosaves digits-only phone and ISO birth date', async () => {
+test('typing autosaves digits-only phone, ISO birth date, and split English names', async () => {
   const { dom, w, store, $ } = await openPopup(sample);
   try {
+    $('englishLastName').value = 'Park';
+    $('englishLastName').dispatchEvent(new w.Event('input', { bubbles: true }));
+    $('englishFirstName').value = 'Jihoon';
+    $('englishFirstName').dispatchEvent(new w.Event('input', { bubbles: true }));
     $('phone').value = '01098765432';
     $('phone').dispatchEvent(new w.Event('input', { bubbles: true }));
     assert.equal($('phone').value, '010-9876-5432');
@@ -76,6 +99,8 @@ test('typing autosaves digits-only phone and ISO birth date', async () => {
     w.document.querySelector('[data-carrier="SKT"]').click();
     await new Promise(resolve => setTimeout(resolve, 450));
     const saved = store[KEY].profiles[0].profile;
+    assert.equal(saved.englishLastName, 'Park');
+    assert.equal(saved.englishFirstName, 'Jihoon');
     assert.equal(saved.phone, '01098765432');
     assert.equal(saved.birthDate, '1999-01-02');
     assert.equal(saved.carrier, 'SKT 알뜰폰');
@@ -89,22 +114,18 @@ test('first input without any profile creates one automatically', async () => {
     $('fullName').dispatchEvent(new w.Event('input', { bubbles: true }));
     await new Promise(resolve => setTimeout(resolve, 450));
     assert.equal(store[KEY].profiles.length, 1);
+    assert.equal(store[KEY].profiles[0].name, '내 정보');
     assert.equal(store[KEY].profiles[0].profile.fullName, '이서준');
-    assert.equal($('profilePickerValue').textContent, '프로필 1');
+    assert.equal($('profilePickerValue').textContent, '이서준');
   } finally { dom.window.close(); }
 });
 
-test('page card fills the page or reconnects a stale tab', async () => {
-  const ready = await openPopup(sample);
-  try {
-    ready.$('pageAction').click();
-    await new Promise(resolve => setTimeout(resolve, 30));
-    assert.equal(ready.calls.fill, 1);
-    assert.equal(ready.$('pageTitle').textContent, '3칸을 채웠어요');
-  } finally { ready.dom.window.close(); }
-
+test('stale tab shows slim reconnect strip and reconnects cleanly', async () => {
   const stale = await openPopup(sample, { alive: false, count: 0 });
   try {
+    assert.equal(stale.$('pageCard').hidden, false);
+    assert.equal(stale.$('pageCard').dataset.state, 'offline');
+    assert.equal(stale.$('pageAction').hidden, false);
     assert.equal(stale.$('pageAction').textContent, '다시 연결');
     stale.$('pageAction').click();
     await new Promise(resolve => setTimeout(resolve, 30));
@@ -113,12 +134,12 @@ test('page card fills the page or reconnects a stale tab', async () => {
   } finally { stale.dom.window.close(); }
 });
 
-test('.dev shows an exclusion without probing, reconnecting or filling', async () => {
+test('.dev shows an exclusion strip without probing, reconnecting or filling', async () => {
   const { dom, w, calls, $ } = await openPopup(sample, undefined, 'https://app.example.dev:8443/form');
   try {
+    assert.equal($('pageCard').hidden, false);
     assert.equal($('pageCard').dataset.state, 'excluded');
     assert.equal($('pageAction').hidden, true);
-    assert.equal($('excludeCurrentSite'), null);
     const bridge = new w.ProfileAutofillPopup.PageBridge();
     await assert.rejects(bridge.reconnect(7), /disabled/);
     await assert.rejects(bridge.fillPage(7), /disabled/);
@@ -126,28 +147,42 @@ test('.dev shows an exclusion without probing, reconnecting or filling', async (
   } finally { dom.window.close(); }
 });
 
-test('.dev in a URL path does not disable the page action', async () => {
+test('.dev in a URL path stays active and probes normally', async () => {
   const { dom, calls, $ } = await openPopup(sample, undefined, 'https://app.example/files/test.dev/form');
   try {
     assert.equal($('pageCard').dataset.state, 'ready');
-    assert.equal($('pageAction').hidden, false);
+    assert.equal($('pageCard').hidden, true);
     assert.equal(calls.probe, 1);
   } finally { dom.window.close(); }
 });
 
-test('delete needs a second press and Korean particles follow the last syllable', async () => {
+test('profile creation and deletion work via Daystow bottom sheet and particles match last syllable', async () => {
   const { dom, w, store, $ } = await openPopup(sample);
   try {
     const { withParticle } = w.ProfileAutofillPopup;
     assert.equal(withParticle('회사 지원용', '으로/로'), "'회사 지원용'으로");
     assert.equal(withParticle('개인 프로필', '으로/로'), "'개인 프로필'로");
     assert.equal(withParticle('프로필 2', '을/를'), "'프로필 2'를");
+
+    // Add a 2nd profile via popover -> bottom sheet
+    $('profilePickerTrigger').click();
+    $('createProfileButton').click();
+    assert.equal($('sheetLayer').classList.contains('is-open'), true);
+    $('sheetProfileNameInput').value = '가족';
+    $('sheetConfirmButton').click();
+    await new Promise(resolve => setTimeout(resolve, 30));
+    assert.equal(store[KEY].profiles.length, 2);
+    assert.equal($('profileCountBadge').hidden, false);
+    assert.equal($('profileCountBadge').textContent, '2');
+
+    // Delete active profile via popover -> bottom sheet confirmation
+    $('profilePickerTrigger').click();
     $('deleteProfileButton').click();
-    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal($('sheetLayer').classList.contains('is-open'), true);
+    assert.equal(store[KEY].profiles.length, 2);
+    $('sheetConfirmButton').click();
+    await new Promise(resolve => setTimeout(resolve, 30));
     assert.equal(store[KEY].profiles.length, 1);
-    assert.equal($('deleteProfileButton').dataset.armed, 'true');
-    $('deleteProfileButton').click();
-    await new Promise(resolve => setTimeout(resolve, 10));
-    assert.equal(store[KEY].profiles.length, 0);
+    assert.equal($('profileCountBadge').hidden, true);
   } finally { dom.window.close(); }
 });

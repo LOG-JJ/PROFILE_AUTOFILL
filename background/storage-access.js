@@ -43,6 +43,58 @@ chrome.runtime.onInstalled.addListener((details) => {
 });
 chrome.runtime.onStartup.addListener(() => void initializeBackground());
 
+chrome.commands?.onCommand?.addListener((command) => {
+  if (command !== "fill-page-fields") {
+    return;
+  }
+
+  void triggerFillActiveTab();
+});
+
+async function triggerFillActiveTab() {
+  if (!chrome.tabs?.query || !chrome.scripting?.executeScript) {
+    return;
+  }
+
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const url = tab?.url || tab?.pendingUrl || "";
+    if (!tab || !Number.isInteger(tab.id) || !canInjectIntoUrl(url) || isExcludedSite(url)) {
+      return;
+    }
+
+    const results = await chrome.scripting.executeScript({
+      target: { tabId: tab.id, allFrames: true },
+      func: () => {
+        try {
+          const app = globalThis.ProfileAutofillContent;
+          if (!app?.fillPageFields) {
+            return 0;
+          }
+          return Number(app.fillPageFields({ showHud: false })) || 0;
+        } catch {
+          return 0;
+        }
+      }
+    });
+
+    const totalFilled = (results || []).reduce((sum, entry) => sum + (Number(entry.result) || 0), 0);
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id, frameIds: [0] },
+      args: [totalFilled],
+      func: (count) => {
+        try {
+          globalThis.ProfileAutofillContent?.showHotkeyHud?.(count);
+        } catch {
+          // Ignore frames without overlay support.
+        }
+      }
+    });
+  } catch {
+    // Restricted or closed tab; ignore.
+  }
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "profile-autofill:is-tab-excluded") {
     sendResponse({ excluded: isExcludedSite(sender.tab?.url) });

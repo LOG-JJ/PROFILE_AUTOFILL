@@ -11,6 +11,9 @@
     "fullName",
     "familyName",
     "givenName",
+    "englishFullName",
+    "englishFamilyName",
+    "englishGivenName",
     "email",
     "phone",
     "carrier",
@@ -27,6 +30,9 @@
     fullName: "이름",
     familyName: "성",
     givenName: "이름",
+    englishFullName: "영문 이름",
+    englishFamilyName: "영문 성",
+    englishGivenName: "영문 이름",
     email: "이메일",
     phone: "전화번호",
     birthDate: "생년월일",
@@ -43,6 +49,9 @@
     fullName: ["name", "full name", "fullname", "realname", "성명", "이름", "성함", "받는분", "받는 사람", "수령인"],
     familyName: ["last name", "lastname", "family name", "familyname", "surname"],
     givenName: ["first name", "firstname", "given name", "givenname", "forename"],
+    englishFullName: ["영문이름", "영문 이름", "영문성명", "영문 성명", "영어이름", "영어 이름", "english name", "eng name", "engname", "engnm", "passport name", "여권 영문", "여권영문", "roman name"],
+    englishFamilyName: ["영문성", "영문 성", "영어성", "english last name", "english family name", "english surname", "eng last", "englastname", "engfamilyname"],
+    englishGivenName: ["english first name", "english given name", "eng first", "engfirstname", "enggivenname"],
     email: ["email", "e-mail", "mail", "이메일"],
     phone: ["phone", "mobile", "tel", "contact", "휴대폰", "전화", "연락처", "핸드폰"],
     birthDate: ["birth", "birthday", "birthdate", "date of birth", "dob", "생년월일", "생일", "출생"],
@@ -165,6 +174,8 @@
   ContentApp.KNOWN_PHONE_PREFIXES = new Set(["010", "011", "016", "017", "018", "019", "070"]);
   ContentApp.DEFAULT_PROFILE = {
     fullName: "",
+    englishLastName: "",
+    englishFirstName: "",
     email: "",
     phone: "",
     carrier: "",
@@ -197,6 +208,9 @@
     autoAgreeTimer: null,
     choiceSuggestionTimer: null,
     dismissedChoiceSuggestionKeys: new Set(),
+    lastFillSnapshot: null,
+    hudRoot: null,
+    hudTimer: null
   };
 
   // The controller receives focus events as soon as content scripts are ready,

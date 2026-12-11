@@ -1,0 +1,2116 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Autofill — Daystow 레퍼런스 기반 TDS 리디자인 시안 v6</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    @font-face {
+      font-family: "TossPretendard";
+      font-style: normal;
+      font-weight: 100 900;
+      font-display: swap;
+      src: url("./PretendardVariable.woff2") format("woff2-variations"),
+           url("../../assets/fonts/PretendardVariable.woff2") format("woff2-variations");
+    }
+
+    /* =====================================================================
+       DAYSTOW × TDS EXACT DESIGN TOKENS (Scoped, no :root overrides)
+       ===================================================================== */
+    .tds-app {
+      --tds-desktop-backdrop: #e5e8eb;
+      --tds-bg: #f2f4f6;
+      --tds-surface: #ffffff;
+      --tds-surface-sub: #f9fafb;
+      --tds-grey100: #f2f4f6;
+      --tds-grey200: #e5e8eb;
+      --tds-grey300: #d1d6db;
+      --tds-grey400: #b0b8c1;
+      --tds-grey500: #8b95a1;
+      --tds-grey600: #6b7684;
+      --tds-grey700: #4e5968;
+      --tds-grey800: #333d4b;
+      --tds-grey900: #191f28;
+
+      --tds-blue50: #e8f3ff;
+      --tds-blue100: #c9e2ff;
+      --tds-blue500: #3182f6;
+      --tds-blue600: #1b64da;
+      --tds-blue-hover: #2272eb;
+
+      --tds-red50: #ffeeee;
+      --tds-red500: #f04452;
+      --tds-orange50: #fff4e6;
+      --tds-orange500: #f59f00;
+      --tds-green50: #e6f9f1;
+      --tds-green500: #03b26c;
+
+      --tds-toast-bg: rgba(25, 31, 40, 0.92);
+      --tds-toast-text: #ffffff;
+      --tds-scrim: rgba(0, 0, 0, 0.45);
+      --tds-shadow-shell: 0 25px 50px -12px rgba(25, 31, 40, 0.16), 0 0 0 1px rgba(25, 31, 40, 0.04);
+      --tds-shadow-popover: 0 14px 36px -6px rgba(25, 31, 40, 0.16), 0 2px 8px rgba(25, 31, 40, 0.06), 0 0 0 1px rgba(25, 31, 40, 0.04);
+      --tds-dock-bg: rgba(255, 255, 255, 0.72);
+      --tds-dock-border: rgba(255, 255, 255, 0.85);
+      --tds-dock-shadow: 0 10px 30px rgba(25, 31, 40, 0.11), 0 2px 8px rgba(25, 31, 40, 0.05), inset 0 1px rgba(255, 255, 255, 0.9);
+
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+      --font-sans: "TossPretendard", "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+
+      font-family: var(--font-sans);
+      font-kerning: normal;
+      font-feature-settings: "kern" 1;
+      text-rendering: optimizeLegibility;
+      word-break: keep-all;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      background-color: var(--tds-desktop-backdrop);
+      color: var(--tds-grey900);
+      min-height: 100%;
+      transition: background-color 0.36s var(--ease-spring), color 0.36s var(--ease-spring);
+    }
+
+    .tds-app[data-theme="dark"] {
+      --tds-desktop-backdrop: #070709;
+      --tds-bg: #101012;
+      --tds-surface: #17171c;
+      --tds-surface-sub: #1e1e24;
+      --tds-grey100: #222229;
+      --tds-grey200: #2c2c35;
+      --tds-grey300: #3c3c47;
+      --tds-grey400: #565e6b;
+      --tds-grey500: #7e8794;
+      --tds-grey600: #9ea6b2;
+      --tds-grey700: #c3c8d1;
+      --tds-grey800: #e5e8eb;
+      --tds-grey900: #f9fafb;
+
+      --tds-blue50: rgba(49, 130, 246, 0.16);
+      --tds-blue100: rgba(49, 130, 246, 0.26);
+      --tds-blue500: #3182f6;
+      --tds-blue600: #4593fc;
+      --tds-blue-hover: #4593fc;
+
+      --tds-red50: rgba(240, 68, 82, 0.16);
+      --tds-red500: #ff5c6c;
+      --tds-orange50: rgba(245, 159, 0, 0.16);
+      --tds-orange500: #ffb224;
+      --tds-green50: rgba(3, 178, 108, 0.16);
+      --tds-green500: #1ed48a;
+
+      --tds-toast-bg: rgba(44, 44, 53, 0.96);
+      --tds-toast-text: #f9fafb;
+      --tds-scrim: rgba(0, 0, 0, 0.62);
+      --tds-shadow-shell: 0 28px 64px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.06);
+      --tds-shadow-popover: 0 18px 44px -8px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      --tds-dock-bg: rgba(26, 27, 34, 0.72);
+      --tds-dock-border: rgba(255, 255, 255, 0.12);
+      --tds-dock-shadow: 0 12px 32px rgba(0, 0, 0, 0.48), 0 2px 8px rgba(0, 0, 0, 0.28), inset 0 1px rgba(255, 255, 255, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 0; background: var(--background); }
+    button, input { font-family: inherit; color: inherit; }
+    button { cursor: pointer; border: 0; background: transparent; -webkit-tap-highlight-color: transparent; }
+    button:disabled { cursor: default; opacity: 0.45; }
+    [hidden] { display: none !important; }
+
+    /* Daystow Exact Typography Scale */
+    .tds-t3 { font-size: 22px; line-height: 31px; letter-spacing: -0.022em; }
+    .tds-t4 { font-size: 20px; line-height: 29px; letter-spacing: -0.02em; }
+    .tds-t5 { font-size: 17px; line-height: 25.5px; letter-spacing: -0.016em; }
+    .tds-t6 { font-size: 15px; line-height: 22.5px; letter-spacing: -0.012em; }
+    .tds-t7 { font-size: 13px; line-height: 19.5px; letter-spacing: -0.008em; }
+    .tds-caption { font-size: 12px; line-height: 18px; letter-spacing: -0.005em; }
+    .tds-num { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+
+    /* Tactile Press & Animations (Daystow exact curves) */
+    .tds-press { transition: transform 140ms var(--ease-spring), background-color 160ms ease, color 160ms ease; }
+    .tds-press:active:not(:disabled) { transform: scale(0.955); }
+    .tds-cta-press { transition: transform 140ms var(--ease-spring), background-color 160ms ease; }
+    .tds-cta-press:active:not(:disabled) { transform: scale(0.965); }
+    .tds-row-press { transition: transform 140ms var(--ease-spring), background-color 150ms ease; }
+    .tds-row-press:active { transform: scale(0.982); background-color: var(--tds-grey100); }
+
+    @keyframes tdsFadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .tds-enter { animation: tdsFadeUp 0.34s var(--ease-spring) both; }
+
+    /* =====================================================================
+       WORKBENCH TOP BAR
+       ===================================================================== */
+    .wb-bar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 22px;
+      background: rgba(255, 255, 255, 0.84);
+      backdrop-filter: blur(18px) saturate(160%);
+      border-bottom: 1px solid rgba(25, 31, 40, 0.06);
+    }
+    .tds-app[data-theme="dark"] .wb-bar {
+      background: rgba(16, 16, 18, 0.84);
+      border-bottom-color: rgba(255, 255, 255, 0.07);
+    }
+    .wb-title { display: flex; align-items: center; gap: 9px; }
+    .wb-badge {
+      height: 24px;
+      padding: 0 9px;
+      border-radius: 999px;
+      background: var(--tds-blue50);
+      color: var(--tds-blue500);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+    }
+    .wb-title h1 { margin: 0; font-size: 14.5px; font-weight: 700; letter-spacing: -0.015em; color: var(--tds-grey900); }
+    .wb-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    .wb-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 12px;
+      background: var(--tds-grey100);
+    }
+    .wb-btn {
+      height: 28px;
+      padding: 0 11px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--tds-grey600);
+      transition: all 150ms ease;
+    }
+    .wb-btn:hover { color: var(--tds-grey900); }
+    .wb-btn.is-active {
+      background: var(--tds-surface);
+      color: var(--tds-grey900);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    }
+    .wb-action {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 10px;
+      background: var(--tds-surface);
+      color: var(--tds-grey700);
+      font-size: 12.5px;
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+      transition: all 140ms ease;
+    }
+    .wb-action:hover { background: var(--tds-grey100); color: var(--tds-grey900); }
+
+    .kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 22px;
+      padding: 0 7px;
+      border-radius: 7px;
+      background: var(--tds-grey100);
+      color: var(--tds-grey600);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1;
+    }
+    .kbd--on-accent { background: rgba(255, 255, 255, 0.22); color: #ffffff; }
+
+    /* =====================================================================
+       STAGE
+       ===================================================================== */
+    .stage {
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 26px 22px 64px;
+      display: grid;
+      grid-template-columns: 420px minmax(0, 1fr);
+      gap: 32px;
+      align-items: start;
+    }
+    @media (max-width: 940px) {
+      .stage { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+      .ext-shell { position: static !important; width: 100%; display: flex; flex-direction: column; align-items: center; }
+      .demo-pane { width: 100%; max-width: 580px; }
+    }
+    .stage-label {
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 0 0 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--tds-grey600);
+    }
+    .demo-pane .stage-label { max-width: none; }
+    .stage-label span:last-child { font-weight: 500; color: var(--tds-grey500); }
+
+    /* =====================================================================
+       EXTENSION POPUP — DAYSTOW SHELL ARCHITECTURE (420px, Seamless Canvas)
+       ===================================================================== */
+    .ext-shell { position: sticky; top: 68px; }
+    .ext-popup {
+      position: relative;
+      width: min(420px, 100%);
+      border-radius: 26px;
+      overflow: hidden;
+      background-color: var(--tds-bg);
+      color: var(--tds-grey900);
+      box-shadow: var(--tds-shadow-shell);
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+      transition: background-color 0.36s var(--ease-spring);
+    }
+
+    /* 1. Daystow Seamless Canvas Header (52px, px-5, NO white bg, NO border!) */
+    .ds-header {
+      position: relative;
+      flex: 0 0 54px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px 0 20px;
+      background-color: var(--tds-bg);
+      z-index: 12;
+      transition: background-color 0.36s var(--ease-spring);
+    }
+    .ds-brand-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      height: 36px;
+      padding: 0 8px 0 0;
+      border-radius: 10px;
+      max-width: 240px;
+    }
+    .ds-brand-mark {
+      flex: 0 0 24px;
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: var(--tds-blue500);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+    }
+    .ds-brand-mark svg { width: 14px; height: 14px; }
+    .ds-brand-word {
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--tds-grey900);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .ds-multi-badge {
+      flex: 0 0 auto;
+      height: 20px;
+      padding: 0 7px;
+      border-radius: 999px;
+      background: var(--tds-blue50);
+      color: var(--tds-blue500);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+    }
+    .ds-brand-chevron {
+      flex: 0 0 15px;
+      width: 15px;
+      height: 15px;
+      color: var(--tds-grey500);
+      transition: transform 180ms var(--ease-spring);
+    }
+    .ds-brand-btn[aria-expanded="true"] .ds-brand-chevron { transform: rotate(180deg); }
+
+    .ds-header-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .ds-save-text {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 28px;
+      padding: 0 9px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--tds-grey500);
+      transition: all 180ms ease;
+    }
+    .ds-save-text[data-state="saving"] { color: var(--tds-grey700); }
+    .ds-save-text[data-state="saved"] { color: var(--tds-green500); background: var(--tds-green50); }
+    .ds-save-text svg { width: 13px; height: 13px; display: none; }
+    .ds-save-text[data-state="saved"] svg { display: block; }
+
+    .ds-gear-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      color: var(--tds-grey600);
+    }
+    .ds-gear-btn:hover { background-color: var(--tds-grey200); color: var(--tds-grey900); }
+    .ds-gear-btn svg { width: 20px; height: 20px; }
+
+    /* Profile Popover */
+    .profile-popover {
+      position: absolute;
+      top: 50px;
+      left: 16px;
+      z-index: 25;
+      width: 260px;
+      padding: 8px;
+      border-radius: 20px;
+      background: var(--tds-surface);
+      box-shadow: var(--tds-shadow-popover);
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-6px) scale(0.97);
+      transform-origin: top left;
+      transition: all 180ms var(--ease-spring);
+    }
+    .profile-popover.is-open { opacity: 1; visibility: visible; transform: translateY(0) scale(1); }
+    .pop-section-label { padding: 6px 10px 4px; color: var(--tds-grey500); font-weight: 600; }
+    .pop-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 10px;
+      border-radius: 13px;
+      text-align: left;
+      font-weight: 600;
+      color: var(--tds-grey900);
+    }
+    .pop-item:hover { background: var(--tds-grey100); }
+    .pop-item__avatar {
+      flex: 0 0 30px;
+      width: 30px;
+      height: 30px;
+      border-radius: 10px;
+      background: var(--tds-grey100);
+      color: var(--tds-grey700);
+      font-size: 13px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+    }
+    .pop-item[aria-selected="true"] .pop-item__avatar { background: var(--tds-blue50); color: var(--tds-blue500); }
+    .pop-item__copy { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+    .pop-item__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pop-item__meta { color: var(--tds-grey500); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pop-item__check { flex: 0 0 16px; width: 16px; height: 16px; color: var(--tds-blue500); opacity: 0; }
+    .pop-item[aria-selected="true"] .pop-item__check { opacity: 1; }
+    .pop-divider { height: 1px; margin: 6px 8px; background: var(--tds-grey200); }
+    .pop-item--accent { color: var(--tds-blue500); }
+    .pop-item--danger { color: var(--tds-red500); }
+    .pop-item svg.pop-ico { width: 16px; height: 16px; flex: 0 0 16px; }
+
+    /* 2. Scrollable Main Area (Daystow px-4 pt-1 pb-4 space-y-3) */
+    .ds-main {
+      padding: 2px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 580px;
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+    .ds-main::-webkit-scrollbar { display: none; }
+
+    /* Daystow Borderless 24px-Radius White Card */
+    .ds-card {
+      background-color: var(--tds-surface);
+      border-radius: 24px;
+      padding: 20px 22px 22px;
+      transition: background-color 0.36s var(--ease-spring);
+    }
+    .ds-card--compact { padding: 14px 18px; }
+
+    /* Slim Notice Card (ONLY for offline / .dev / unsupported) */
+    .ds-notice {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 13px 16px;
+      border-radius: 18px;
+      background: var(--tds-surface);
+    }
+    .ds-notice__left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .ds-dot { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--tds-orange500); }
+    .ds-dot--muted { background: var(--tds-grey400); }
+    .ds-notice__btn {
+      flex: 0 0 auto;
+      height: 32px;
+      padding: 0 13px;
+      border-radius: 10px;
+      background: var(--tds-blue50);
+      color: var(--tds-blue500);
+      font-weight: 700;
+    }
+
+    /* Daystow Exact Segmented Control (like 소비 tab) */
+    .ds-segment-track {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      padding: 3px;
+      border-radius: 12px;
+      background: var(--tds-grey100);
+      margin-bottom: 18px;
+      transition: background-color 0.36s var(--ease-spring);
+    }
+    .ds-segment-btn {
+      min-height: 36px;
+      border-radius: 9px;
+      font-weight: 600;
+      color: var(--tds-grey600);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 180ms var(--ease-spring);
+    }
+    .ds-segment-btn:hover { color: var(--tds-grey900); }
+    .ds-segment-btn[aria-selected="true"] {
+      background: var(--tds-surface);
+      color: var(--tds-grey900);
+      font-weight: 700;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    }
+    .ds-segment-count { color: var(--tds-blue500); font-weight: 700; }
+
+    /* Daystow Exact Form Fields (Outside Label + #F2F4F6 14px Box Input!) */
+    .ds-form {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .ds-grid-2 {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 10px;
+    }
+    .ds-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+    .ds-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2px;
+    }
+    .ds-label {
+      font-weight: 600;
+      color: var(--tds-grey700);
+      transition: color 150ms ease;
+    }
+    .ds-field:focus-within .ds-label { color: var(--tds-blue500); }
+
+    .ds-input-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+      height: 44px;
+      padding: 0 14px;
+      border-radius: 14px;
+      background-color: var(--tds-grey100);
+      border: 1.5px solid transparent;
+      transition: background-color 160ms ease, border-color 160ms ease;
+    }
+    .ds-input-box:focus-within {
+      background-color: var(--tds-surface);
+      border-color: var(--tds-blue500);
+    }
+    .ds-input {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      font-weight: 500;
+      color: var(--tds-grey900);
+      caret-color: var(--tds-blue500);
+    }
+    .ds-input::placeholder { color: var(--tds-grey400); font-weight: 400; }
+
+    /* Subtle Copy Pill on Field Hover */
+    .ds-copy-btn {
+      flex: 0 0 auto;
+      height: 24px;
+      padding: 0 8px;
+      margin-right: -4px;
+      border-radius: 7px;
+      background: var(--tds-surface);
+      color: var(--tds-grey700);
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.94);
+      transition: all 140ms var(--ease-spring);
+    }
+    .ds-input-box:hover .ds-copy-btn.has-val,
+    .ds-input-box:focus-within .ds-copy-btn.has-val {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1);
+    }
+    .ds-copy-btn:hover { background: var(--tds-blue50); color: var(--tds-blue500); }
+
+    /* Daystow Rounded-Full Pills (Monochrome #191F28 Active like 보관함!) */
+    .ds-pills {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+    }
+    .ds-pills--pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      height: 44px;
+      align-items: stretch;
+    }
+    .ds-pill {
+      min-height: 36px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background-color: var(--tds-grey100);
+      color: var(--tds-grey700);
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 150ms var(--ease-spring);
+    }
+    .ds-pills--pair .ds-pill { border-radius: 14px; min-height: 44px; padding: 0 10px; }
+    .ds-pill:hover { background-color: var(--tds-grey200); }
+    .ds-pill[aria-checked="true"],
+    .ds-pill[aria-pressed="true"] {
+      background-color: var(--tds-grey900);
+      color: var(--tds-surface);
+    }
+    .ds-pill--mvno {
+      margin-left: auto;
+      padding: 0 12px;
+    }
+    .ds-pill--mvno[aria-pressed="true"] {
+      background-color: var(--tds-blue50);
+      color: var(--tds-blue500);
+    }
+    .ds-pill svg { width: 13px; height: 13px; }
+
+    /* Info Box on Address Tab */
+    .ds-tip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--tds-grey100);
+      color: var(--tds-grey600);
+      font-weight: 500;
+    }
+    .ds-tip svg { flex: 0 0 16px; width: 16px; height: 16px; color: var(--tds-blue500); }
+
+    /* Quiet Canvas Footer Line (No second card!) */
+    .ds-canvas-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 6px 0;
+      color: var(--tds-grey500);
+      font-weight: 500;
+    }
+    .ds-canvas-foot__item { display: inline-flex; align-items: center; gap: 5px; }
+    .ds-canvas-foot svg { width: 13px; height: 13px; }
+
+    /* Daystow Authentic Switch (Exact proportions from Settings screenshot!) */
+    .ds-switch {
+      position: relative;
+      flex: 0 0 50px;
+      width: 50px;
+      height: 30px;
+      display: inline-block;
+    }
+    .ds-switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 2; }
+    .ds-switch__track {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background-color: var(--tds-grey300);
+      transition: background-color 220ms var(--ease-spring);
+    }
+    .ds-switch__track::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+      transition: transform 240ms var(--ease-spring);
+    }
+    .ds-switch input:checked + .ds-switch__track { background-color: var(--tds-blue500); }
+    .ds-switch input:checked + .ds-switch__track::after { transform: translateX(20px); }
+
+    /* =====================================================================
+       DAYSTOW BOTTOM SHEET (Settings + Profile Modals — rounded-t-[26px])
+       ===================================================================== */
+    .ds-sheet-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 220ms ease;
+    }
+    .ds-sheet-layer.is-open { opacity: 1; pointer-events: auto; }
+    .ds-sheet-scrim { position: absolute; inset: 0; background: var(--tds-scrim); }
+    .ds-sheet {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-height: 86%;
+      overflow-y: auto;
+      background-color: var(--tds-surface);
+      border-radius: 26px 26px 0 0;
+      padding: 12px 24px 26px;
+      transform: translateY(100%);
+      transition: transform 0.32s var(--ease-spring);
+    }
+    .ds-sheet-layer.is-open .ds-sheet { transform: translateY(0); }
+    .ds-sheet__handle {
+      width: 36px;
+      height: 4px;
+      border-radius: 999px;
+      background-color: var(--tds-grey300);
+      margin: 0 auto 18px;
+    }
+    .ds-sheet__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .ds-sheet__brand { display: flex; align-items: center; gap: 12px; }
+    .ds-sheet__badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: var(--tds-blue500);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      flex: 0 0 38px;
+    }
+    .ds-sheet__badge svg { width: 19px; height: 19px; }
+    .ds-sheet__close {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      color: var(--tds-grey500);
+    }
+    .ds-sheet__close:hover { background: var(--tds-grey100); color: var(--tds-grey900); }
+    .ds-sheet__close svg { width: 18px; height: 18px; }
+
+    .ds-sheet-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      width: 100%;
+      padding: 13px 4px;
+      border-radius: 14px;
+      text-align: left;
+    }
+    .ds-sheet-row__chev { width: 18px; height: 18px; color: var(--tds-grey400); flex: 0 0 18px; }
+    .ds-sheet-divider { height: 1px; background: var(--tds-grey200); margin: 8px 0; }
+    .ds-sheet-cta-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 20px;
+      padding-top: 14px;
+      border-top: 1px solid var(--tds-grey200);
+    }
+    .ds-cta {
+      flex: 1 1 auto;
+      height: 50px;
+      border-radius: 14px;
+      background: var(--tds-blue500);
+      color: #ffffff;
+      font-weight: 700;
+    }
+    .ds-cta:hover:not(:disabled) { background: var(--tds-blue-hover); }
+    .ds-cta--weak { flex: 0 0 96px; background: var(--tds-grey100); color: var(--tds-grey700); }
+    .ds-cta--weak:hover { background: var(--tds-grey200); }
+    .ds-cta--danger { background: var(--tds-red500); color: #ffffff; }
+
+    /* Floating Toast */
+    .ds-toast {
+      position: absolute;
+      left: 50%;
+      bottom: 20px;
+      z-index: 35;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: var(--tds-toast-bg);
+      color: var(--tds-toast-text);
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.2);
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, 10px) scale(0.96);
+      transition: all 220ms var(--ease-spring);
+    }
+    .ds-toast.is-visible { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    .ds-toast__dot { width: 17px; height: 17px; border-radius: 50%; background: var(--tds-green500); color: #fff; display: grid; place-items: center; }
+    .ds-toast__dot.is-warn { background: var(--tds-red500); }
+    .ds-toast__dot svg { width: 10px; height: 10px; }
+
+    /* =====================================================================
+       RIGHT PANE: LIVE DEMO PAGE (MATCHED TO DAYSTOW POLISH)
+       ===================================================================== */
+    .demo-browser { position: relative; border-radius: 26px; overflow: hidden; background: var(--tds-surface); box-shadow: var(--tds-shadow-shell); transition: background-color 0.36s var(--ease-spring); }
+    .demo-chrome { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; background: var(--tds-bg); }
+    .traffic-lights { display: flex; gap: 6px; }
+    .traffic-lights span { width: 10px; height: 10px; border-radius: 50%; background: var(--tds-grey300); }
+    .demo-url { flex: 1 1 auto; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 9px; background: var(--tds-surface); color: var(--tds-grey600); font-weight: 500; }
+    .demo-url svg { width: 12px; height: 12px; color: var(--tds-green500); }
+
+    .demo-content { position: relative; padding: 26px 26px 34px; }
+    .demo-head { margin-bottom: 22px; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .demo-company { font-weight: 700; color: var(--tds-blue500); margin-bottom: 3px; }
+    .demo-head h2 { margin: 0; font-weight: 700; color: var(--tds-grey900); }
+    .demo-head p { margin: 5px 0 0; color: var(--tds-grey600); font-weight: 500; }
+
+    .hotkey-test-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 11px;
+      background: var(--tds-blue50);
+      color: var(--tds-blue500);
+      font-weight: 700;
+    }
+
+    .demo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    @media (max-width: 560px) { .demo-grid { grid-template-columns: 1fr; } }
+    .demo-field { display: flex; flex-direction: column; gap: 6px; }
+    .demo-field--full { grid-column: 1 / -1; }
+    .demo-field label { font-weight: 600; color: var(--tds-grey700); padding-left: 2px; }
+    .demo-input {
+      width: 100%;
+      height: 46px;
+      padding: 0 15px;
+      border-radius: 14px;
+      border: 1.5px solid transparent;
+      background: var(--tds-grey100);
+      font-weight: 500;
+      color: var(--tds-grey900);
+      outline: none;
+      transition: all 160ms ease;
+    }
+    .demo-input:focus { border-color: var(--tds-blue500); background: var(--tds-surface); }
+    .demo-input::placeholder { color: var(--tds-grey400); }
+    .demo-input.is-autofilled { border-color: var(--tds-blue500); background: var(--tds-blue50); animation: autofill-flash 600ms var(--ease-spring); }
+    @keyframes autofill-flash {
+      0% { box-shadow: 0 0 0 0 rgba(49, 130, 246, 0.35); }
+      45% { box-shadow: 0 0 0 5px rgba(49, 130, 246, 0.16); }
+      100% { box-shadow: 0 0 0 0 rgba(49, 130, 246, 0); }
+    }
+
+    .demo-carriers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .demo-carrier-btn {
+      height: 44px;
+      border-radius: 14px;
+      background: var(--tds-grey100);
+      font-weight: 600;
+      color: var(--tds-grey700);
+      transition: all 150ms var(--ease-spring);
+    }
+    .demo-carrier-btn.is-selected { background: var(--tds-grey900); color: var(--tds-surface); }
+
+    .demo-terms {
+      margin-top: 16px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: var(--tds-grey100);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--tds-grey900);
+    }
+    .demo-terms input { width: 18px; height: 18px; accent-color: var(--tds-blue500); cursor: pointer; }
+
+    /* In-Page Global Shortcut HUD */
+    .page-hud {
+      position: absolute;
+      right: 18px;
+      bottom: 18px;
+      z-index: 32;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 11px 15px;
+      border-radius: 16px;
+      background: var(--tds-toast-bg);
+      color: var(--tds-toast-text);
+      font-weight: 600;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px) scale(0.96);
+      transition: all 220ms var(--ease-spring);
+    }
+    .page-hud.is-visible { opacity: 1; pointer-events: auto; transform: translateY(0) scale(1); }
+    .page-hud__undo { margin-left: 4px; padding: 5px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.16); color: #ffffff; font-weight: 700; }
+    .page-hud__undo:hover { background: rgba(255, 255, 255, 0.26); }
+
+    /* Daystow-Matched In-Page Overlay */
+    .paa-overlay {
+      position: absolute;
+      z-index: 30;
+      width: min(344px, calc(100% - 24px));
+      padding: 10px;
+      border-radius: 20px;
+      background: var(--tds-surface);
+      box-shadow: var(--tds-shadow-popover);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-5px) scale(0.97);
+      transition: opacity 160ms var(--ease-spring), transform 200ms var(--ease-spring);
+    }
+    .paa-overlay.is-open { opacity: 1; pointer-events: auto; transform: translateY(0) scale(1); }
+    .paa-overlay__main { display: flex; align-items: center; gap: 11px; padding: 4px 4px 4px 6px; }
+    .paa-overlay__icon { flex: 0 0 36px; width: 36px; height: 36px; border-radius: 12px; background: var(--tds-blue50); color: var(--tds-blue500); display: grid; place-items: center; }
+    .paa-overlay.is-done .paa-overlay__icon { background: var(--tds-green50); color: var(--tds-green500); }
+    .paa-overlay__icon svg { width: 18px; height: 18px; }
+    .paa-overlay__copy { flex: 1 1 auto; min-width: 0; }
+    .paa-overlay__val { font-weight: 700; color: var(--tds-grey900); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .paa-overlay__meta { margin-top: 1px; display: flex; align-items: center; gap: 5px; color: var(--tds-grey500); font-weight: 500; }
+    .overlay-prof-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--tds-grey100);
+      color: var(--tds-grey700);
+      font-weight: 600;
+    }
+    .overlay-prof-switch:hover { background: var(--tds-blue50); color: var(--tds-blue500); }
+    .paa-overlay__cta {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 36px;
+      padding: 0 13px;
+      border-radius: 12px;
+      background: var(--tds-blue500);
+      color: #ffffff;
+      font-weight: 700;
+    }
+    .paa-overlay__cta:hover { background: var(--tds-blue-hover); }
+    .paa-overlay__close { flex: 0 0 28px; width: 28px; height: 28px; border-radius: 999px; color: var(--tds-grey500); display: grid; place-items: center; }
+    .paa-overlay__close:hover { background: var(--tds-grey100); color: var(--tds-grey900); }
+    .paa-overlay__close svg { width: 14px; height: 14px; }
+
+    .paa-overlay__fillall {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      margin-top: 8px;
+      padding: 10px 12px;
+      border-radius: 13px;
+      background: var(--tds-grey100);
+      color: var(--tds-grey900);
+      font-weight: 600;
+    }
+    .paa-overlay__fillall:hover { background: var(--tds-grey200); }
+    .paa-overlay__fillall svg { width: 15px; height: 15px; color: var(--tds-blue500); flex: 0 0 auto; }
+    .paa-overlay__fillall span.lbl { flex: 1 1 auto; text-align: left; }
+    .paa-overlay__badge { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; background: var(--tds-blue50); color: var(--tds-blue500); font-weight: 700; display: inline-grid; place-items: center; }
+
+    /* Applied Reference Summary */
+    .spec-card {
+      margin-top: 14px;
+      padding: 18px 22px;
+      border-radius: 24px;
+      background: var(--tds-surface);
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 18px;
+      color: var(--tds-grey600);
+      transition: background-color 0.36s var(--ease-spring);
+    }
+    @media (max-width: 540px) { .spec-card { grid-template-columns: 1fr; } }
+    .spec-card strong { color: var(--tds-grey900); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="tds-app" id="tdsApp" data-theme="light">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <symbol id="ic-bolt" viewBox="0 0 24 24" fill="currentColor"><path d="M13.3 2.5a.8.8 0 0 0-1.4-.4L4.7 12.2a.8.8 0 0 0 .65 1.27h5.1l-1.15 7.97a.8.8 0 0 0 1.44.58l7.55-10.4a.8.8 0 0 0-.65-1.27h-5.15l.81-7.85Z"/></symbol>
+      <symbol id="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+      <symbol id="ic-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="ic-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m7 7 10 10M17 7 7 17"/></symbol>
+      <symbol id="ic-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="ic-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></symbol>
+      <symbol id="ic-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></symbol>
+      <symbol id="ic-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></symbol>
+      <symbol id="ic-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".8" fill="currentColor"/></symbol>
+      <symbol id="ic-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z"/></symbol>
+      <symbol id="ic-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2M6.5 7l1 12.5A1.5 1.5 0 0 0 9 21h6a1.5 1.5 0 0 0 1.5-1.5L17.5 7"/></symbol>
+    </svg>
+
+    <!-- Prototype Controls -->
+    <header class="wb-bar">
+      <div class="wb-title">
+        <span class="wb-badge">v6 · Daystow × TDS</span>
+        <h1>Autofill — Daystow 레이아웃 · 타이포 · 바텀시트 반영</h1>
+      </div>
+      <div class="wb-controls">
+        <div class="wb-group" role="group" aria-label="페이지 상태">
+          <button class="wb-btn is-active" data-sim="ready" type="button">일반 페이지</button>
+          <button class="wb-btn" data-sim="offline" type="button">연결 끊김</button>
+          <button class="wb-btn" data-sim="excluded" type="button">.dev 제외</button>
+          <button class="wb-btn" data-sim="unsupported" type="button">지원 불가</button>
+        </div>
+        <div class="wb-group" role="group" aria-label="테마">
+          <button class="wb-btn is-active" data-set-theme="light" type="button">라이트</button>
+          <button class="wb-btn" data-set-theme="dark" type="button">다크</button>
+        </div>
+        <button class="wb-action" id="wbClearForm" type="button">폼 비우기</button>
+        <button class="wb-action" id="wbResetDemo" type="button">초기화</button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <!-- =============================================================
+           LEFT: EXTENSION POPUP (DAYSTOW ARCHITECTURE, 420px)
+           ============================================================= -->
+      <section class="ext-shell" aria-label="확장 프로그램 팝업">
+        <div class="stage-label">
+          <span>확장 프로그램 팝업</span>
+          <span>Daystow 캔버스 헤더 · 단일 24px 카드</span>
+        </div>
+
+        <div class="ext-popup" id="extPopup">
+          <!-- 1. Daystow Seamless Canvas Header -->
+          <header class="ds-header">
+            <button class="ds-brand-btn tds-press" id="profilePopoverBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="profilePopover">
+              <span class="ds-brand-mark"><svg><use href="#ic-bolt"/></svg></span>
+              <span class="ds-brand-word tds-t5" id="headerTitle">김민서</span>
+              <span class="ds-multi-badge tds-num" id="multiCountBadge" hidden>2</span>
+              <svg class="ds-brand-chevron"><use href="#ic-chevron-down"/></svg>
+            </button>
+
+            <div class="ds-header-right">
+              <span class="ds-save-text" id="saveDot" data-state="idle" aria-live="polite">
+                <svg><use href="#ic-check"/></svg>
+                <span id="saveDotText">자동 저장</span>
+              </span>
+            </div>
+
+            <div class="profile-popover" id="profilePopover" role="menu" aria-label="프로필 메뉴"></div>
+          </header>
+
+          <!-- 2. Main Canvas Content -->
+          <div class="ds-main">
+            <!-- Slim Notice Card (ONLY shown on offline / .dev / unsupported) -->
+            <div class="ds-notice tds-enter" id="noticeStrip" aria-live="polite" hidden></div>
+
+            <!-- Main Profile Card (24px Radius, Borderless, Daystow Form Pattern) -->
+            <section class="ds-card tds-enter">
+              <!-- Daystow Segmented Control -->
+              <div class="ds-segment-track" role="tablist" aria-label="정보 구분">
+                <button class="ds-segment-btn tds-t7" type="button" role="tab" data-tab="basic" aria-selected="true">
+                  기본 정보 <span class="ds-segment-count tds-num" id="basicCount">8</span>
+                </button>
+                <button class="ds-segment-btn tds-t7" type="button" role="tab" data-tab="address" aria-selected="false">
+                  주소 <span class="ds-segment-count tds-num" id="addressCount">3</span>
+                </button>
+              </div>
+
+              <!-- Panel: Basic Info -->
+              <div class="ds-form" id="panel-basic">
+                <div class="ds-grid-2">
+                  <div class="ds-field">
+                    <div class="ds-label-row"><label class="ds-label tds-t7" for="f-fullName">이름</label></div>
+                    <div class="ds-input-box">
+                      <input class="ds-input tds-t6" id="f-fullName" data-field="fullName" placeholder="홍길동" autocomplete="off">
+                      <button class="ds-copy-btn tds-press" type="button" data-copy="fullName">복사</button>
+                    </div>
+                  </div>
+                  <div class="ds-field">
+                    <div class="ds-label-row"><label class="ds-label tds-t7" for="f-englishName">영문 이름</label></div>
+                    <div class="ds-input-box">
+                      <input class="ds-input tds-t6" id="f-englishName" data-field="englishName" placeholder="Minseo Kim" spellcheck="false" autocomplete="off">
+                      <button class="ds-copy-btn tds-press" type="button" data-copy="englishName">복사</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="ds-grid-2">
+                  <div class="ds-field">
+                    <div class="ds-label-row"><label class="ds-label tds-t7" for="f-phone">휴대폰</label></div>
+                    <div class="ds-input-box">
+                      <input class="ds-input tds-t6 tds-num" id="f-phone" data-field="phone" type="tel" inputmode="numeric" maxlength="13" placeholder="010-0000-0000" autocomplete="off">
+                      <button class="ds-copy-btn tds-press" type="button" data-copy="phone">복사</button>
+                    </div>
+                  </div>
+                  <div class="ds-field">
+                    <div class="ds-label-row"><label class="ds-label tds-t7" for="f-birthDate">생년월일</label></div>
+                    <div class="ds-input-box">
+                      <input class="ds-input tds-t6 tds-num" id="f-birthDate" data-field="birthDate" inputmode="numeric" maxlength="10" placeholder="1995.03.14" autocomplete="off">
+                      <button class="ds-copy-btn tds-press" type="button" data-copy="birthDate">복사</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="ds-field">
+                  <div class="ds-label-row"><label class="ds-label tds-t7" for="f-email">이메일</label></div>
+                  <div class="ds-input-box">
+                    <input class="ds-input tds-t6" id="f-email" data-field="email" type="email" placeholder="name@example.com" spellcheck="false" autocomplete="off">
+                    <button class="ds-copy-btn tds-press" type="button" data-copy="email">복사</button>
+                  </div>
+                </div>
+
+                <div class="ds-grid-2">
+                  <div class="ds-field">
+                    <div class="ds-label-row"><span class="ds-label tds-t7">성별</span></div>
+                    <div class="ds-pills ds-pills--pair" role="radiogroup" aria-label="성별">
+                      <button class="ds-pill tds-t7 tds-press" type="button" role="radio" data-gender="남성" aria-checked="false">남성</button>
+                      <button class="ds-pill tds-t7 tds-press" type="button" role="radio" data-gender="여성" aria-checked="false">여성</button>
+                    </div>
+                  </div>
+                  <div class="ds-field">
+                    <div class="ds-label-row"><label class="ds-label tds-t7" for="f-company">회사</label></div>
+                    <div class="ds-input-box">
+                      <input class="ds-input tds-t6" id="f-company" data-field="company" placeholder="선택 입력" autocomplete="off">
+                      <button class="ds-copy-btn tds-press" type="button" data-copy="company">복사</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="ds-field">
+                  <div class="ds-label-row"><span class="ds-label tds-t7">통신사</span></div>
+                  <div class="ds-pills" role="radiogroup" aria-label="통신사">
+                    <button class="ds-pill tds-t7 tds-press" type="button" role="radio" data-carrier="SKT" aria-checked="false">SKT</button>
+                    <button class="ds-pill tds-t7 tds-press" type="button" role="radio" data-carrier="KT" aria-checked="false">KT</button>
+                    <button class="ds-pill tds-t7 tds-press" type="button" role="radio" data-carrier="LGU+" aria-checked="false">LG U+</button>
+                    <button class="ds-pill ds-pill--mvno tds-t7 tds-press" id="btnMvno" type="button" aria-pressed="false">
+                      <svg><use href="#ic-check"/></svg>알뜰폰
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Panel: Address -->
+              <div class="ds-form" id="panel-address" hidden>
+                <div class="ds-field" style="max-width: 170px;">
+                  <div class="ds-label-row"><label class="ds-label tds-t7" for="f-postalCode">우편번호</label></div>
+                  <div class="ds-input-box">
+                    <input class="ds-input tds-t6 tds-num" id="f-postalCode" data-field="postalCode" inputmode="numeric" maxlength="6" placeholder="06236" autocomplete="off">
+                    <button class="ds-copy-btn tds-press" type="button" data-copy="postalCode">복사</button>
+                  </div>
+                </div>
+
+                <div class="ds-field">
+                  <div class="ds-label-row"><label class="ds-label tds-t7" for="f-addressLine1">도로명 주소</label></div>
+                  <div class="ds-input-box">
+                    <input class="ds-input tds-t6" id="f-addressLine1" data-field="addressLine1" placeholder="도로명 주소를 입력해 주세요" autocomplete="off">
+                    <button class="ds-copy-btn tds-press" type="button" data-copy="addressLine1">복사</button>
+                  </div>
+                </div>
+
+                <div class="ds-field">
+                  <div class="ds-label-row"><label class="ds-label tds-t7" for="f-addressLine2">상세 주소</label></div>
+                  <div class="ds-input-box">
+                    <input class="ds-input tds-t6" id="f-addressLine2" data-field="addressLine2" placeholder="동, 호수 등 상세 주소" autocomplete="off">
+                    <button class="ds-copy-btn tds-press" type="button" data-copy="addressLine2">복사</button>
+                  </div>
+                </div>
+
+                <div class="ds-tip tds-t7">
+                  <svg><use href="#ic-info"/></svg>
+                  <span>카카오·도로명주소 검색창에서도 저장한 주소를 바로 추천해요.</span>
+                </div>
+              </div>
+            </section>
+
+            <!-- Quiet Canvas Footer (Zero extra cards, zero toggles) -->
+            <div class="ds-canvas-foot tds-caption">
+              <span class="ds-canvas-foot__item">전체 채우기 <span class="kbd">Alt+Shift+F</span></span>
+              <span class="ds-canvas-foot__item"><svg><use href="#ic-lock"/></svg>이 브라우저에만 저장</span>
+            </div>
+          </div>
+
+          <!-- Toast -->
+          <div class="ds-toast tds-t7" id="extToast" role="status" aria-live="polite">
+            <span class="ds-toast__dot" id="extToastDot"><svg><use href="#ic-check"/></svg></span>
+            <span id="extToastMsg"></span>
+          </div>
+
+          <!-- Daystow Bottom Sheet Layer (Settings + Profile Create/Rename/Delete) -->
+          <div class="ds-sheet-layer" id="sheetLayer" aria-hidden="true">
+            <div class="ds-sheet-scrim" id="sheetScrim"></div>
+            <div class="ds-sheet" id="sheetContent" role="dialog" aria-modal="true"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =============================================================
+           RIGHT: LIVE DEMO PAGE + OVERLAY
+           ============================================================= -->
+      <section class="demo-pane" aria-label="실제 웹페이지 연동 테스트">
+        <div class="stage-label">
+          <span>실시간 연동 테스트 페이지</span>
+          <span>Alt+Shift+F 전체 채우기 · 칸 클릭 → Enter 즉시 입력</span>
+        </div>
+
+        <div class="demo-browser" id="demoBrowser">
+          <div class="demo-chrome">
+            <div class="traffic-lights"><span></span><span></span><span></span></div>
+            <div class="demo-url tds-caption">
+              <svg><use href="#ic-lock"/></svg>
+              <span id="demoUrlText">https://toss.im/career/apply</span>
+            </div>
+          </div>
+
+          <div class="demo-content" id="demoContent">
+            <div class="demo-head">
+              <div>
+                <div class="demo-company tds-t7">● 채용 지원서 데모</div>
+                <h2 class="tds-t3">프론트엔드 엔지니어 지원하기</h2>
+                <p class="tds-t7">입력칸 클릭 후 <span class="kbd">Enter</span>, 또는 <span class="kbd">Alt+Shift+F</span> 를 눌러 보세요.</p>
+              </div>
+              <button class="hotkey-test-btn tds-t7 tds-press" id="simulateHotkeyBtn" type="button">
+                ⚡ Alt+Shift+F 실행
+              </button>
+            </div>
+
+            <div class="demo-grid">
+              <div class="demo-field">
+                <label class="tds-t7" for="demo-fullName">이름 (한글)</label>
+                <input class="demo-input tds-t6" id="demo-fullName" data-demo-field="fullName" placeholder="홍길동">
+              </div>
+              <div class="demo-field">
+                <label class="tds-t7" for="demo-englishName">영문 이름 (English Name)</label>
+                <input class="demo-input tds-t6" id="demo-englishName" data-demo-field="englishName" placeholder="Minseo Kim">
+              </div>
+              <div class="demo-field">
+                <label class="tds-t7" for="demo-phone">휴대폰 번호</label>
+                <input class="demo-input tds-t6 tds-num" id="demo-phone" data-demo-field="phone" placeholder="010-0000-0000">
+              </div>
+              <div class="demo-field">
+                <label class="tds-t7" for="demo-email">이메일</label>
+                <input class="demo-input tds-t6" id="demo-email" data-demo-field="email" placeholder="name@example.com">
+              </div>
+              <div class="demo-field">
+                <label class="tds-t7" for="demo-birthDate">생년월일</label>
+                <input class="demo-input tds-t6 tds-num" id="demo-birthDate" data-demo-field="birthDate" placeholder="1995.03.14">
+              </div>
+              <div class="demo-field">
+                <label class="tds-t7" for="demo-addressLine1">도로명 주소</label>
+                <input class="demo-input tds-t6" id="demo-addressLine1" data-demo-field="addressLine1" placeholder="도로명 주소">
+              </div>
+              <div class="demo-field demo-field--full">
+                <label class="tds-t7" for="demo-addressLine2">상세 주소</label>
+                <input class="demo-input tds-t6" id="demo-addressLine2" data-demo-field="addressLine2" placeholder="동, 호수 등 상세 주소">
+              </div>
+              <div class="demo-field demo-field--full">
+                <label class="tds-t7">본인인증 통신사 선택</label>
+                <div class="demo-carriers" id="demoCarriers">
+                  <button class="demo-carrier-btn tds-t7 tds-press" type="button" data-demo-carrier="SKT">SKT</button>
+                  <button class="demo-carrier-btn tds-t7 tds-press" type="button" data-demo-carrier="KT">KT</button>
+                  <button class="demo-carrier-btn tds-t7 tds-press" type="button" data-demo-carrier="LGU+">LG U+</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Global Hotkey HUD -->
+            <div class="page-hud tds-t7" id="pageHud" role="status" aria-live="polite">
+              <span class="kbd kbd--on-accent">Alt+Shift+F</span>
+              <span id="pageHudText">8칸을 한 번에 채웠어요</span>
+              <button class="page-hud__undo tds-caption tds-press" id="pageHudUndo" type="button">되돌리기</button>
+            </div>
+
+            <!-- In-Page Overlay -->
+            <div class="paa-overlay" id="paaOverlay" role="dialog" aria-label="자동 입력 추천">
+              <div class="paa-overlay__main">
+                <span class="paa-overlay__icon" id="overlayIcon"><svg><use href="#ic-bolt"/></svg></span>
+                <div class="paa-overlay__copy">
+                  <div class="paa-overlay__val tds-t6 tds-num" id="overlayVal">김민서</div>
+                  <div class="paa-overlay__meta tds-caption">
+                    <span id="overlayFieldLabel">이름</span>
+                    <span id="overlaySep" hidden>·</span>
+                    <button class="overlay-prof-switch tds-caption" id="overlayCycleProfile" type="button" hidden>
+                      <span id="overlayProfName">내 정보</span> ⇄
+                    </button>
+                  </div>
+                </div>
+                <button class="paa-overlay__cta tds-t7 tds-cta-press" id="overlayFillOne" type="button">
+                  입력 <span class="kbd kbd--on-accent">↵</span>
+                </button>
+                <button class="paa-overlay__close" id="overlayClose" type="button" aria-label="닫기"><svg><use href="#ic-x"/></svg></button>
+              </div>
+              <button class="paa-overlay__fillall tds-t7 tds-press" id="overlayFillAll" type="button">
+                <svg><use href="#ic-bolt"/></svg>
+                <span class="lbl">남은 빈 칸 한 번에 채우기</span>
+                <span class="kbd">Alt+Shift+F</span>
+                <span class="paa-overlay__badge tds-caption tds-num" id="overlayRemainBadge">8</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="spec-card tds-t7">
+          <div><strong>Daystow 캔버스 헤더 &amp; 24px 보더리스 카드</strong><br>헤더 배경을 캔버스(<code>#F2F4F6</code>/<code>#101012</code>)와 일체화하고, <code>24px</code> 라운드 화이트 카드로 깊이감만 남겼습니다.</div>
+          <div><strong>라벨 분리형 14px 입력 박스</strong><br>Daystow 폼처럼 라벨을 입력창 위로 빼고, <code>#F2F4F6</code> 44px 입력 박스가 포커스 시 화이트+블루 링으로 전환됩니다.</div>
+          <div><strong>세그먼트 + 모노크롬 필(#191F28)</strong><br><code>기본 정보/주소</code> 세그먼트와 <code>#191F28</code> 선택 필로 정돈해 파란색은 핵심 포인트에만 집중시켰습니다.</div>
+          <div><strong>설정·토글 없는 초간결 단일 카드</strong><br>불필요한 설정 화면과 토글을 모두 없애고, 좌상단 프로필 메뉴와 1줄 하단 단축키 안내로 마무리했습니다.</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "paa_tds_daystow_v6";
+      const BASIC_FIELDS = ["fullName", "englishName", "phone", "email", "birthDate", "gender", "carrier", "company"];
+      const ADDRESS_FIELDS = ["postalCode", "addressLine1", "addressLine2"];
+      const ALL_FIELDS = [...BASIC_FIELDS, ...ADDRESS_FIELDS];
+      const FIELD_LABELS = {
+        fullName: "이름",
+        englishName: "영문 이름",
+        phone: "휴대폰",
+        email: "이메일",
+        birthDate: "생년월일",
+        addressLine1: "도로명 주소",
+        addressLine2: "상세 주소",
+        carrier: "통신사",
+        company: "회사",
+        postalCode: "우편번호"
+      };
+
+      const DEFAULT_STATE = () => ({
+        activeProfileId: "p-default",
+        profiles: [
+          {
+            id: "p-default",
+            name: "내 정보",
+            profile: {
+              fullName: "김민서",
+              englishName: "Minseo Kim",
+              phone: "010-2849-5102",
+              email: "minseo.kim@example.com",
+              birthDate: "1996.05.18",
+              gender: "여성",
+              carrier: "SKT",
+              company: "비바리퍼블리카",
+              postalCode: "06236",
+              addressLine1: "서울특별시 강남구 테헤란로 142",
+              addressLine2: "아크플레이스 12층"
+            }
+          }
+        ]
+      });
+
+      const appRoot = document.getElementById("tdsApp");
+      let state = loadState();
+      let simMode = "ready";
+      let popoverOpen = false;
+      let lastFillSnapshot = null;
+      let focusedDemoField = null;
+      let saveTimer = null;
+      let savedClearTimer = null;
+      let toastTimer = null;
+      let hudTimer = null;
+
+      function loadState() {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.profiles)) return parsed;
+          }
+        } catch {}
+        return DEFAULT_STATE();
+      }
+
+      function persistState() {
+        try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+      }
+
+      function getActiveProfile() {
+        return state.profiles.find((p) => p.id === state.activeProfileId) || null;
+      }
+
+      function ensureActiveProfile() {
+        let rec = getActiveProfile();
+        if (!rec) {
+          rec = {
+            id: `p-${Date.now()}`,
+            name: "내 정보",
+            profile: { fullName: "", englishName: "", phone: "", email: "", birthDate: "", gender: "", carrier: "", company: "", postalCode: "", addressLine1: "", addressLine2: "" }
+          };
+          state.profiles.push(rec);
+          state.activeProfileId = rec.id;
+        }
+        return rec;
+      }
+
+      function formatPhone(raw) {
+        const d = String(raw || "").replace(/\D/g, "").slice(0, 11);
+        if (d.startsWith("02")) {
+          if (d.length <= 2) return d;
+          if (d.length <= 5) return `${d.slice(0, 2)}-${d.slice(2)}`;
+          if (d.length <= 9) return `${d.slice(0, 2)}-${d.slice(2, d.length - 4)}-${d.slice(-4)}`;
+          return `${d.slice(0, 2)}-${d.slice(2, 6)}-${d.slice(6, 10)}`;
+        }
+        if (d.length <= 3) return d;
+        if (d.length <= 7) return `${d.slice(0, 3)}-${d.slice(3)}`;
+        if (d.length <= 10) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
+        return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
+      }
+
+      function formatBirth(raw) {
+        const d = String(raw || "").replace(/\D/g, "").slice(0, 8);
+        if (d.length <= 4) return d;
+        if (d.length <= 6) return `${d.slice(0, 4)}.${d.slice(4)}`;
+        return `${d.slice(0, 4)}.${d.slice(4, 6)}.${d.slice(6)}`;
+      }
+
+      function getInitial(rec) {
+        const src = (rec?.profile?.fullName || rec?.name || "").trim();
+        return src ? Array.from(src)[0].toUpperCase() : "+";
+      }
+
+      function countFilled(profile, keys = ALL_FIELDS) {
+        if (!profile) return 0;
+        return keys.filter((k) => String(profile[k] || "").trim().length > 0).length;
+      }
+
+      function setTheme(theme) {
+        appRoot.dataset.theme = theme;
+        document.querySelectorAll("[data-set-theme]").forEach((x) => x.classList.toggle("is-active", x.dataset.setTheme === theme));
+      }
+
+      function triggerAutosave() {
+        const dot = document.getElementById("saveDot");
+        const text = document.getElementById("saveDotText");
+        dot.dataset.state = "saving";
+        text.textContent = "저장 중";
+        clearTimeout(saveTimer);
+        clearTimeout(savedClearTimer);
+        saveTimer = setTimeout(() => {
+          persistState();
+          dot.dataset.state = "saved";
+          text.textContent = "저장됨";
+          renderHeader();
+          renderCounts();
+          if (focusedDemoField) showOverlayForInput(focusedDemoField.el);
+          savedClearTimer = setTimeout(() => {
+            dot.dataset.state = "idle";
+            text.textContent = "자동 저장";
+          }, 1500);
+        }, 220);
+      }
+
+      function showToast(msg, isWarn = false) {
+        const toast = document.getElementById("extToast");
+        const dot = document.getElementById("extToastDot");
+        document.getElementById("extToastMsg").textContent = msg;
+        dot.classList.toggle("is-warn", isWarn);
+        toast.classList.add("is-visible");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove("is-visible"), 2000);
+      }
+
+      function showPageHud(msg, showUndo = true) {
+        const hud = document.getElementById("pageHud");
+        document.getElementById("pageHudText").textContent = msg;
+        document.getElementById("pageHudUndo").hidden = !showUndo;
+        hud.classList.add("is-visible");
+        clearTimeout(hudTimer);
+        hudTimer = setTimeout(() => hud.classList.remove("is-visible"), 3600);
+      }
+
+      function hidePageHud() {
+        document.getElementById("pageHud").classList.remove("is-visible");
+      }
+
+      // =====================================================================
+      // DEMO FORM DETECTION & FILLING
+      // =====================================================================
+      function getDemoInputs() {
+        return Array.from(document.querySelectorAll("[data-demo-field]"));
+      }
+
+      function getFillableTargets() {
+        const rec = getActiveProfile();
+        if (!rec) return [];
+        const list = [];
+        for (const el of getDemoInputs()) {
+          const key = el.dataset.demoField;
+          const val = (rec.profile[key] || "").trim();
+          if (val && !el.value.trim()) {
+            list.push({ type: "input", key, el, val, label: FIELD_LABELS[key] || key });
+          }
+        }
+        const carrierVal = (rec.profile.carrier || "").trim();
+        const carrierBase = ["SKT", "KT", "LGU+"].find((b) => carrierVal.startsWith(b));
+        const hasCarrier = Boolean(document.querySelector(".demo-carrier-btn.is-selected"));
+        if (carrierBase && !hasCarrier) {
+          list.push({ type: "carrier", key: "carrier", val: carrierBase, label: "통신사" });
+        }
+        return list;
+      }
+
+      function fillSingleInput(el, val) {
+        el.value = val;
+        el.classList.remove("is-autofilled");
+        void el.offsetWidth;
+        el.classList.add("is-autofilled");
+        setTimeout(() => el.classList.remove("is-autofilled"), 650);
+      }
+
+      function runFillTargets(targets, { viaHotkey = false } = {}) {
+        if (!targets.length) return 0;
+        lastFillSnapshot = {
+          inputs: getDemoInputs().map((el) => ({ el, value: el.value })),
+          carrier: document.querySelector(".demo-carrier-btn.is-selected")?.dataset.demoCarrier || ""
+        };
+
+        targets.forEach((t, idx) => {
+          setTimeout(() => {
+            if (t.type === "input") fillSingleInput(t.el, t.val);
+            else if (t.type === "carrier") {
+              document.querySelectorAll(".demo-carrier-btn").forEach((b) => {
+                b.classList.toggle("is-selected", b.dataset.demoCarrier === t.val);
+              });
+            }
+          }, idx * 35);
+        });
+
+        setTimeout(() => {
+          hideOverlay();
+          if (viaHotkey) showPageHud(`${targets.length}칸을 한 번에 채웠어요`, true);
+        }, targets.length * 35 + 45);
+
+        return targets.length;
+      }
+
+      function triggerGlobalHotkeyFill() {
+        if (simMode !== "ready") {
+          showPageHud("현재 페이지 상태에서는 채울 수 없어요", false);
+          return;
+        }
+        const targets = getFillableTargets();
+        if (!targets.length) {
+          showPageHud("채울 빈칸이 없어요", false);
+          return;
+        }
+        runFillTargets(targets, { viaHotkey: true });
+      }
+
+      function undoLastFill() {
+        if (!lastFillSnapshot) return;
+        lastFillSnapshot.inputs.forEach(({ el, value }) => { el.value = value; });
+        document.querySelectorAll(".demo-carrier-btn").forEach((b) => {
+          b.classList.toggle("is-selected", b.dataset.demoCarrier === lastFillSnapshot.carrier);
+        });
+        lastFillSnapshot = null;
+        hidePageHud();
+        showToast("방금 채운 내용을 되돌렸어요");
+      }
+
+      // =====================================================================
+      // RENDERING
+      // =====================================================================
+      function renderAll() {
+        renderHeader();
+        renderPopover();
+        renderNotice();
+        renderEditor();
+        renderCounts();
+      }
+
+      function renderHeader() {
+        const rec = getActiveProfile();
+        const titleEl = document.getElementById("headerTitle");
+        const countBadge = document.getElementById("multiCountBadge");
+
+        if (!rec) {
+          titleEl.textContent = "Autofill";
+          countBadge.hidden = true;
+          return;
+        }
+        if (state.profiles.length <= 1) {
+          titleEl.textContent = rec.profile.fullName.trim() || rec.name || "내 정보";
+          countBadge.hidden = true;
+        } else {
+          titleEl.textContent = rec.name;
+          countBadge.textContent = String(state.profiles.length);
+          countBadge.hidden = false;
+        }
+      }
+
+      function renderPopover() {
+        const pop = document.getElementById("profilePopover");
+        const active = getActiveProfile();
+        const multi = state.profiles.length > 1;
+
+        const listHtml = state.profiles.map((rec) => {
+          const sel = rec.id === active?.id;
+          const filled = countFilled(rec.profile);
+          const meta = [rec.profile.fullName, `${filled}/${ALL_FIELDS.length} 입력`].filter(Boolean).join(" · ");
+          return `
+            <button class="pop-item tds-t7 tds-press" type="button" role="menuitemradio" data-pick-profile="${rec.id}" aria-selected="${sel}">
+              <span class="pop-item__avatar">${escapeHtml(getInitial(rec))}</span>
+              <span class="pop-item__copy">
+                <span class="pop-item__name">${escapeHtml(rec.name)}</span>
+                <span class="pop-item__meta tds-caption tds-num">${escapeHtml(meta)}</span>
+              </span>
+              <svg class="pop-item__check"><use href="#ic-check"/></svg>
+            </button>
+          `;
+        }).join("");
+
+        pop.innerHTML = `
+          <div class="pop-section-label tds-caption">${multi ? "프로필 전환" : "현재 프로필"}</div>
+          ${listHtml || `<div class="tds-t7" style="padding:8px 10px;color:var(--tds-grey500);">저장된 프로필이 없어요</div>`}
+          <div class="pop-divider"></div>
+          <button class="pop-item pop-item--accent tds-t7 tds-press" id="popAddProfile" type="button" role="menuitem">
+            <svg class="pop-ico"><use href="#ic-plus"/></svg>
+            <span>다른 프로필 추가</span>
+          </button>
+          ${active ? `
+            <button class="pop-item tds-t7 tds-press" id="popRenameProfile" type="button" role="menuitem">
+              <svg class="pop-ico"><use href="#ic-edit"/></svg>
+              <span>프로필 이름 바꾸기</span>
+            </button>
+            <button class="pop-item pop-item--danger tds-t7 tds-press" id="popDeleteProfile" type="button" role="menuitem">
+              <svg class="pop-ico"><use href="#ic-trash"/></svg>
+              <span>${multi ? "이 프로필 삭제" : "저장된 정보 삭제"}</span>
+            </button>
+          ` : ""}
+        `;
+
+        pop.querySelectorAll("[data-pick-profile]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = btn.dataset.pickProfile;
+            setPopover(false);
+            if (id === state.activeProfileId) return;
+            state.activeProfileId = id;
+            persistState();
+            renderAll();
+            if (focusedDemoField) showOverlayForInput(focusedDemoField.el);
+            showToast(`‘${getActiveProfile().name}’ 프로필로 바꿨어요`);
+          });
+        });
+        pop.querySelector("#popAddProfile")?.addEventListener("click", () => { setPopover(false); openCreateSheet(); });
+        pop.querySelector("#popRenameProfile")?.addEventListener("click", () => { setPopover(false); openRenameSheet(); });
+        pop.querySelector("#popDeleteProfile")?.addEventListener("click", () => { setPopover(false); openDeleteSheet(); });
+      }
+
+      function setPopover(open) {
+        popoverOpen = open;
+        const pop = document.getElementById("profilePopover");
+        const btn = document.getElementById("profilePopoverBtn");
+        if (open) renderPopover();
+        pop.classList.toggle("is-open", open);
+        btn.setAttribute("aria-expanded", String(open));
+      }
+
+      function renderCounts() {
+        const rec = getActiveProfile();
+        document.getElementById("basicCount").textContent = String(countFilled(rec?.profile, BASIC_FIELDS));
+        document.getElementById("addressCount").textContent = String(countFilled(rec?.profile, ADDRESS_FIELDS));
+      }
+
+      function renderNotice() {
+        const strip = document.getElementById("noticeStrip");
+        const urlEl = document.getElementById("demoUrlText");
+
+        if (simMode === "excluded") {
+          urlEl.textContent = "https://preview.myapp.dev/apply";
+          strip.hidden = false;
+          strip.innerHTML = `
+            <span class="ds-notice__left tds-t7" style="font-weight:600;color:var(--tds-grey700);">
+              <span class="ds-dot ds-dot--muted"></span>
+              <span>.dev 사이트에서는 자동 입력이 꺼져 있어요</span>
+            </span>
+          `;
+          return;
+        }
+        if (simMode === "unsupported") {
+          urlEl.textContent = "chrome://extensions";
+          strip.hidden = false;
+          strip.innerHTML = `
+            <span class="ds-notice__left tds-t7" style="font-weight:600;color:var(--tds-grey700);">
+              <span class="ds-dot ds-dot--muted"></span>
+              <span>이 페이지에서는 자동 입력을 쓸 수 없어요</span>
+            </span>
+          `;
+          return;
+        }
+
+        urlEl.textContent = "https://toss.im/career/apply";
+
+        if (simMode === "offline") {
+          strip.hidden = false;
+          strip.innerHTML = `
+            <span class="ds-notice__left tds-t7" style="font-weight:600;color:var(--tds-grey900);">
+              <span class="ds-dot"></span>
+              <span>페이지 연결이 잠깐 끊겼어요</span>
+            </span>
+            <button class="ds-notice__btn tds-caption tds-press" id="noticeReconnect" type="button">다시 연결</button>
+          `;
+          strip.querySelector("#noticeReconnect").addEventListener("click", () => {
+            setSimMode("ready");
+            showToast("페이지를 다시 연결했어요");
+          });
+          return;
+        }
+
+        strip.hidden = true;
+        strip.innerHTML = "";
+      }
+
+      function renderEditor() {
+        const rec = getActiveProfile();
+        const p = rec?.profile || {};
+        document.querySelectorAll("[data-field]").forEach((inp) => {
+          inp.value = p[inp.dataset.field] || "";
+          syncCopyBtn(inp);
+        });
+        document.querySelectorAll("[data-gender]").forEach((btn) => {
+          btn.setAttribute("aria-checked", p.gender === btn.dataset.gender ? "true" : "false");
+        });
+        const carrier = String(p.carrier || "");
+        const base = ["SKT", "KT", "LGU+"].find((b) => carrier.startsWith(b)) || "";
+        const mvno = carrier.includes("알뜰폰");
+        document.querySelectorAll("[data-carrier]").forEach((btn) => {
+          btn.setAttribute("aria-checked", base === btn.dataset.carrier ? "true" : "false");
+        });
+        document.getElementById("btnMvno").setAttribute("aria-pressed", mvno ? "true" : "false");
+      }
+
+      function syncCopyBtn(inp) {
+        const btn = inp.closest(".ds-input-box")?.querySelector(".ds-copy-btn");
+        if (btn) btn.classList.toggle("has-val", inp.value.trim().length > 0);
+      }
+
+      // =====================================================================
+      // DAYSTOW BOTTOM SHEETS (Settings + Create / Rename / Delete)
+      // =====================================================================
+      const sheetLayer = document.getElementById("sheetLayer");
+      const sheetContent = document.getElementById("sheetContent");
+
+      function openSheet(html, onMount) {
+        setPopover(false);
+        sheetContent.innerHTML = `<div class="ds-sheet__handle"></div>${html}`;
+        sheetLayer.classList.add("is-open");
+        sheetLayer.setAttribute("aria-hidden", "false");
+        onMount?.(sheetContent);
+      }
+
+      function closeSheet() {
+        sheetLayer.classList.remove("is-open");
+        sheetLayer.setAttribute("aria-hidden", "true");
+      }
+
+      document.getElementById("sheetScrim").addEventListener("click", closeSheet);
+
+      function openCreateSheet() {
+        openSheet(`
+          <div class="ds-sheet__head" style="margin-bottom:10px;">
+            <div>
+              <div class="tds-t4" style="font-weight:700;">다른 프로필 추가</div>
+              <div class="tds-t7" style="color:var(--tds-grey600);margin-top:2px;">가족 대리 입력이나 업무용 연락처를 따로 둘 때만 추가해요</div>
+            </div>
+            <button class="ds-sheet__close tds-press" id="sheetClose" type="button" aria-label="닫기"><svg><use href="#ic-x"/></svg></button>
+          </div>
+          <div class="ds-pills" style="margin:12px 0 16px;">
+            <button class="ds-pill tds-t7 tds-press" type="button" data-preset="가족">가족</button>
+            <button class="ds-pill tds-t7 tds-press" type="button" data-preset="회사 업무용">회사 업무용</button>
+          </div>
+          <div class="ds-field">
+            <label class="ds-label tds-t7" for="shNewName">프로필 이름</label>
+            <div class="ds-input-box">
+              <input class="ds-input tds-t6" id="shNewName" placeholder="예: 가족, 회사 업무용" maxlength="16">
+            </div>
+          </div>
+          <div class="ds-sheet-cta-row">
+            <button class="ds-cta ds-cta--weak tds-t6 tds-cta-press" id="shCancel" type="button">취소</button>
+            <button class="ds-cta tds-t6 tds-cta-press" id="shConfirm" type="button">추가하기</button>
+          </div>
+        `, (root) => {
+          const inp = root.querySelector("#shNewName");
+          setTimeout(() => inp.focus(), 80);
+          root.querySelector("#sheetClose").addEventListener("click", closeSheet);
+          root.querySelector("#shCancel").addEventListener("click", closeSheet);
+          root.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => { inp.value = b.dataset.preset; inp.focus(); }));
+          const submit = () => {
+            const name = inp.value.trim() || `프로필 ${state.profiles.length + 1}`;
+            const rec = {
+              id: `p-${Date.now()}`,
+              name,
+              profile: { fullName: "", englishName: "", phone: "", email: "", birthDate: "", gender: "", carrier: "", company: "", postalCode: "", addressLine1: "", addressLine2: "" }
+            };
+            state.profiles.push(rec);
+            state.activeProfileId = rec.id;
+            persistState();
+            switchTab("basic");
+            renderAll();
+            closeSheet();
+            document.getElementById("f-fullName").focus();
+            showToast(`‘${name}’ 프로필을 추가했어요`);
+          };
+          root.querySelector("#shConfirm").addEventListener("click", submit);
+          inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } });
+        });
+      }
+
+      function openRenameSheet() {
+        const rec = getActiveProfile();
+        if (!rec) return;
+        openSheet(`
+          <div class="ds-sheet__head" style="margin-bottom:14px;">
+            <div class="tds-t4" style="font-weight:700;">프로필 이름 바꾸기</div>
+            <button class="ds-sheet__close tds-press" id="sheetClose" type="button" aria-label="닫기"><svg><use href="#ic-x"/></svg></button>
+          </div>
+          <div class="ds-field">
+            <label class="ds-label tds-t7" for="shRename">새 이름</label>
+            <div class="ds-input-box">
+              <input class="ds-input tds-t6" id="shRename" value="${escapeAttr(rec.name)}" maxlength="16">
+            </div>
+          </div>
+          <div class="ds-sheet-cta-row">
+            <button class="ds-cta ds-cta--weak tds-t6 tds-cta-press" id="shCancel" type="button">취소</button>
+            <button class="ds-cta tds-t6 tds-cta-press" id="shConfirm" type="button">저장하기</button>
+          </div>
+        `, (root) => {
+          const inp = root.querySelector("#shRename");
+          setTimeout(() => { inp.focus(); inp.select(); }, 80);
+          root.querySelector("#sheetClose").addEventListener("click", closeSheet);
+          root.querySelector("#shCancel").addEventListener("click", closeSheet);
+          const submit = () => {
+            const next = inp.value.trim();
+            if (!next) return;
+            rec.name = next;
+            persistState();
+            renderAll();
+            closeSheet();
+            showToast("프로필 이름을 바꿨어요");
+          };
+          root.querySelector("#shConfirm").addEventListener("click", submit);
+          inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } });
+        });
+      }
+
+      function openDeleteSheet() {
+        const rec = getActiveProfile();
+        if (!rec) return;
+        const multi = state.profiles.length > 1;
+        openSheet(`
+          <div class="ds-sheet__head" style="margin-bottom:8px;">
+            <div class="tds-t4" style="font-weight:700;">${multi ? `‘${escapeHtml(rec.name)}’ 프로필을 삭제할까요?` : "저장된 정보를 모두 삭제할까요?"}</div>
+            <button class="ds-sheet__close tds-press" id="sheetClose" type="button" aria-label="닫기"><svg><use href="#ic-x"/></svg></button>
+          </div>
+          <p class="tds-t7" style="margin:0;color:var(--tds-grey600);">입력해 둔 정보가 모두 지워지며 다시 되돌릴 수 없어요.</p>
+          <div class="ds-sheet-cta-row">
+            <button class="ds-cta ds-cta--weak tds-t6 tds-cta-press" id="shCancel" type="button">취소</button>
+            <button class="ds-cta ds-cta--danger tds-t6 tds-cta-press" id="shConfirm" type="button">삭제하기</button>
+          </div>
+        `, (root) => {
+          root.querySelector("#sheetClose").addEventListener("click", closeSheet);
+          root.querySelector("#shCancel").addEventListener("click", closeSheet);
+          root.querySelector("#shConfirm").addEventListener("click", () => {
+            const deleted = rec.name;
+            state.profiles = state.profiles.filter((p) => p.id !== rec.id);
+            state.activeProfileId = state.profiles[0]?.id || "";
+            persistState();
+            renderAll();
+            closeSheet();
+            showToast(multi ? `‘${deleted}’ 프로필을 삭제했어요` : "저장된 정보를 삭제했어요", true);
+          });
+        });
+      }
+
+      // =====================================================================
+      // IN-PAGE OVERLAY
+      // =====================================================================
+      const overlayEl = document.getElementById("paaOverlay");
+      const demoContent = document.getElementById("demoContent");
+
+      function showOverlayForInput(inputEl) {
+        if (simMode !== "ready") { hideOverlay(); return; }
+        const rec = getActiveProfile();
+        if (!rec) { hideOverlay(); return; }
+        const key = inputEl.dataset.demoField;
+        const val = (rec.profile[key] || "").trim();
+        if (!val) { hideOverlay(); return; }
+
+        const multi = state.profiles.length >= 2;
+        focusedDemoField = { el: inputEl, key, val };
+        overlayEl.classList.remove("is-done");
+        document.getElementById("overlayIcon").innerHTML = `<svg><use href="#ic-bolt"/></svg>`;
+        document.getElementById("overlayVal").textContent = val;
+        document.getElementById("overlayFieldLabel").textContent = FIELD_LABELS[key] || key;
+        document.getElementById("overlaySep").hidden = !multi;
+        document.getElementById("overlayCycleProfile").hidden = !multi;
+        document.getElementById("overlayProfName").textContent = rec.name;
+        document.getElementById("overlayFillOne").hidden = false;
+        document.getElementById("overlayClose").hidden = false;
+
+        const remaining = getFillableTargets();
+        const fillAllBtn = document.getElementById("overlayFillAll");
+        if (remaining.length >= 2) {
+          fillAllBtn.hidden = false;
+          document.getElementById("overlayRemainBadge").textContent = remaining.length;
+        } else {
+          fillAllBtn.hidden = true;
+        }
+
+        const hostRect = demoContent.getBoundingClientRect();
+        const rect = inputEl.getBoundingClientRect();
+        const top = rect.bottom - hostRect.top + 8;
+        const left = Math.min(Math.max(12, rect.left - hostRect.left), Math.max(12, hostRect.width - 356));
+        overlayEl.style.top = `${top}px`;
+        overlayEl.style.left = `${left}px`;
+        overlayEl.classList.add("is-open");
+      }
+
+      function hideOverlay() {
+        overlayEl.classList.remove("is-open");
+        focusedDemoField = null;
+      }
+
+      function acceptFocusedSuggestion() {
+        if (!focusedDemoField) return;
+        const cur = focusedDemoField;
+        fillSingleInput(cur.el, cur.val);
+        overlayEl.classList.add("is-done");
+        document.getElementById("overlayIcon").innerHTML = `<svg><use href="#ic-check"/></svg>`;
+        document.getElementById("overlayVal").textContent = "입력했어요";
+        document.getElementById("overlayFieldLabel").textContent = `${FIELD_LABELS[cur.key]} 자동 입력 완료`;
+        document.getElementById("overlaySep").hidden = true;
+        document.getElementById("overlayCycleProfile").hidden = true;
+        document.getElementById("overlayFillOne").hidden = true;
+        document.getElementById("overlayClose").hidden = true;
+        document.getElementById("overlayFillAll").hidden = true;
+        setTimeout(hideOverlay, 720);
+      }
+
+      document.getElementById("overlayFillOne").addEventListener("click", acceptFocusedSuggestion);
+      document.getElementById("overlayFillAll").addEventListener("click", () => {
+        const count = runFillTargets(getFillableTargets(), { viaHotkey: true });
+        if (count > 0) showToast(`${count}칸을 한 번에 채웠어요`);
+      });
+      document.getElementById("overlayClose").addEventListener("click", hideOverlay);
+      document.getElementById("simulateHotkeyBtn").addEventListener("click", triggerGlobalHotkeyFill);
+      document.getElementById("pageHudUndo").addEventListener("click", undoLastFill);
+
+      document.getElementById("overlayCycleProfile").addEventListener("click", () => {
+        if (state.profiles.length < 2 || !focusedDemoField) return;
+        const idx = state.profiles.findIndex((p) => p.id === state.activeProfileId);
+        state.activeProfileId = state.profiles[(idx + 1) % state.profiles.length].id;
+        persistState();
+        renderAll();
+        showOverlayForInput(focusedDemoField.el);
+      });
+
+      getDemoInputs().forEach((inp) => {
+        inp.addEventListener("focus", () => showOverlayForInput(inp));
+        inp.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && !e.altKey && !e.ctrlKey && !e.metaKey && overlayEl.classList.contains("is-open") && focusedDemoField?.el === inp) {
+            e.preventDefault();
+            acceptFocusedSuggestion();
+          }
+        });
+      });
+
+      document.querySelectorAll(".demo-carrier-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const already = btn.classList.contains("is-selected");
+          document.querySelectorAll(".demo-carrier-btn").forEach((b) => b.classList.remove("is-selected"));
+          if (!already) btn.classList.add("is-selected");
+        });
+      });
+
+      document.addEventListener("mousedown", (e) => {
+        if (popoverOpen && !e.target.closest("#profilePopover") && !e.target.closest("#profilePopoverBtn")) {
+          setPopover(false);
+        }
+        if (overlayEl.classList.contains("is-open") && !overlayEl.contains(e.target) && !e.target.closest("[data-demo-field]")) {
+          hideOverlay();
+        }
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && (e.code === "KeyF" || e.key.toLowerCase() === "f")) {
+          e.preventDefault();
+          triggerGlobalHotkeyFill();
+          return;
+        }
+        if (e.key === "Escape") {
+          if (sheetLayer.classList.contains("is-open")) closeSheet();
+          else if (popoverOpen) setPopover(false);
+          else hideOverlay();
+        }
+      });
+
+      // =====================================================================
+      // POPUP EVENTS
+      // =====================================================================
+      function switchTab(name) {
+        document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === name ? "true" : "false"));
+        document.getElementById("panel-basic").hidden = name !== "basic";
+        document.getElementById("panel-address").hidden = name !== "address";
+      }
+
+      document.getElementById("profilePopoverBtn").addEventListener("click", () => setPopover(!popoverOpen));
+      document.querySelectorAll("[data-tab]").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+
+      document.querySelectorAll("[data-field]").forEach((inp) => {
+        inp.addEventListener("input", () => {
+          const field = inp.dataset.field;
+          if (field === "phone") inp.value = formatPhone(inp.value);
+          if (field === "birthDate") inp.value = formatBirth(inp.value);
+          syncCopyBtn(inp);
+          const rec = ensureActiveProfile();
+          rec.profile[field] = inp.value.trim();
+          triggerAutosave();
+        });
+      });
+
+      document.querySelectorAll("[data-copy]").forEach((btn) => {
+        btn.addEventListener("mousedown", (e) => e.preventDefault());
+        btn.addEventListener("click", () => {
+          const field = btn.dataset.copy;
+          const val = document.getElementById(`f-${field}`)?.value.trim();
+          if (!val) return;
+          try { navigator.clipboard?.writeText(val).catch(() => {}); } catch {}
+          showToast(`${FIELD_LABELS[field]} 복사했어요`);
+        });
+      });
+
+      document.querySelectorAll("[data-gender]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const rec = ensureActiveProfile();
+          rec.profile.gender = rec.profile.gender === btn.dataset.gender ? "" : btn.dataset.gender;
+          renderEditor();
+          triggerAutosave();
+        });
+      });
+
+      document.querySelectorAll("[data-carrier]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const rec = ensureActiveProfile();
+          const cur = String(rec.profile.carrier || "");
+          const curBase = ["SKT", "KT", "LGU+"].find((b) => cur.startsWith(b)) || "";
+          const mvno = cur.includes("알뜰폰");
+          const nextBase = curBase === btn.dataset.carrier ? "" : btn.dataset.carrier;
+          rec.profile.carrier = nextBase ? `${nextBase}${mvno ? " 알뜰폰" : ""}` : "";
+          renderEditor();
+          triggerAutosave();
+        });
+      });
+
+      document.getElementById("btnMvno").addEventListener("click", () => {
+        const rec = ensureActiveProfile();
+        const cur = String(rec.profile.carrier || "");
+        const base = ["SKT", "KT", "LGU+"].find((b) => cur.startsWith(b)) || "SKT";
+        const mvno = !cur.includes("알뜰폰");
+        rec.profile.carrier = `${base}${mvno ? " 알뜰폰" : ""}`;
+        renderEditor();
+        triggerAutosave();
+      });
+
+      function setSimMode(mode) {
+        simMode = mode;
+        document.querySelectorAll("[data-sim]").forEach((b) => b.classList.toggle("is-active", b.dataset.sim === mode));
+        if (mode !== "ready") hideOverlay();
+        renderNotice();
+      }
+      document.querySelectorAll("[data-sim]").forEach((b) => b.addEventListener("click", () => setSimMode(b.dataset.sim)));
+      document.querySelectorAll("[data-set-theme]").forEach((b) => b.addEventListener("click", () => setTheme(b.dataset.setTheme)));
+
+      document.getElementById("wbClearForm").addEventListener("click", () => {
+        getDemoInputs().forEach((el) => { el.value = ""; });
+        document.querySelectorAll(".demo-carrier-btn").forEach((b) => b.classList.remove("is-selected"));
+        lastFillSnapshot = null;
+        hideOverlay();
+        hidePageHud();
+        showToast("테스트 폼을 비웠어요");
+      });
+
+      document.getElementById("wbResetDemo").addEventListener("click", () => {
+        try { window.localStorage.removeItem(STORAGE_KEY); } catch {}
+        state = DEFAULT_STATE();
+        lastFillSnapshot = null;
+        getDemoInputs().forEach((el) => { el.value = ""; });
+        document.querySelectorAll(".demo-carrier-btn").forEach((b) => b.classList.remove("is-selected"));
+        setPopover(false);
+        closeSheet();
+        hidePageHud();
+        switchTab("basic");
+        setSimMode("ready");
+        renderAll();
+        showToast("시안을 초기화했어요");
+      });
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+      }
+      function escapeAttr(str) { return escapeHtml(str); }
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
