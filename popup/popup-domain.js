@@ -31,11 +31,14 @@
 
       const preferredId = typeof rawSettings?.activeProfileId === "string" ? rawSettings.activeProfileId : "";
       const activeProfile = ProfileDomainService.getProfileById(profiles, preferredId) || profiles[0] || null;
+      const rawTheme = rawSettings?.theme;
+      const theme = rawTheme === "light" || rawTheme === "dark" ? rawTheme : "system";
 
       return {
         ...DEFAULT_SETTINGS,
         enableSuggestions: true,
         autoAgreeTerms: false,
+        theme,
         activeProfileId: activeProfile?.id || "",
         profiles
       };
@@ -48,6 +51,7 @@
       return {
         enableSuggestions: normalized.enableSuggestions,
         autoAgreeTerms: normalized.autoAgreeTerms,
+        theme: normalized.theme,
         activeProfileId: activeProfile?.id || "",
         profiles: normalized.profiles.map((profile) => ({
           id: profile.id,

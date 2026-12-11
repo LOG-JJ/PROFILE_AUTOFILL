@@ -70,6 +70,7 @@
         status: $("status"),
         saveState: $("saveState"),
         saveStateText: $("saveStateText"),
+        themeToggle: $("themeToggle"),
         profileSelect: $("profileSelect"),
         profileCountBadge: $("profileCountBadge"),
         basicCount: $("basicCount"),
@@ -172,7 +173,13 @@
       });
 
       refs.pageAction.addEventListener("click", () => controller.handlePageAction());
+      refs.themeToggle?.addEventListener("click", () => controller.toggleTheme());
       refs.sheetScrim.addEventListener("click", () => this.closeSheet());
+      globalScope.matchMedia?.("(prefers-color-scheme: dark)")?.addEventListener?.("change", () => {
+        if (!this.doc.documentElement.dataset.theme) {
+          this.applyTheme("system");
+        }
+      });
 
       const profilePicker = this.pickerConfigs.profile;
       profilePicker.trigger.addEventListener("click", (event) => controller.handlePickerToggle("profile", event));
@@ -262,8 +269,43 @@
 
     render(settings) {
       const activeProfile = ProfileDomainService.getActiveProfile(settings);
+      this.applyTheme(settings.theme);
       this.applyProfile(activeProfile);
       this.renderSummary(settings);
+    }
+
+    getEffectiveTheme(theme = "system") {
+      if (theme === "dark" || theme === "light") {
+        return theme;
+      }
+      return globalScope.matchMedia?.("(prefers-color-scheme: dark)")?.matches ? "dark" : "light";
+    }
+
+    applyTheme(theme = "system") {
+      const normalized = theme === "light" || theme === "dark" ? theme : "system";
+      const root = this.doc.documentElement;
+      if (normalized === "system") {
+        delete root.dataset.theme;
+      } else {
+        root.dataset.theme = normalized;
+      }
+      try {
+        if (normalized === "system") {
+          globalScope.localStorage?.removeItem("paa_theme");
+        } else {
+          globalScope.localStorage?.setItem("paa_theme", normalized);
+        }
+      } catch {
+        // Ignore storage errors in restricted contexts.
+      }
+
+      const effective = this.getEffectiveTheme(normalized);
+      if (this.refs.themeToggle) {
+        this.refs.themeToggle.dataset.effectiveTheme = effective;
+        const label = effective === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환";
+        this.refs.themeToggle.setAttribute("aria-label", label);
+        this.refs.themeToggle.setAttribute("title", label);
+      }
     }
 
     renderSummary(settings) {

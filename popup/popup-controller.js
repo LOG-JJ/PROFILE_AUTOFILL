@@ -43,6 +43,14 @@
       this.view.render(this.state.settings);
     }
 
+    async toggleTheme() {
+      const current = this.view.getEffectiveTheme(this.state.settings.theme);
+      const next = current === "dark" ? "light" : "dark";
+      this.state.settings = { ...this.state.settings, theme: next };
+      this.view.applyTheme(next);
+      await this.persistSettings();
+    }
+
     // ---- Autosave -------------------------------------------------------
 
     handleFieldInput({ immediate = false } = {}) {

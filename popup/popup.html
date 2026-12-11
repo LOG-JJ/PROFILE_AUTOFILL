@@ -6,6 +6,7 @@
     <meta name="color-scheme" content="light dark">
     <title>Autofill</title>
     <link rel="stylesheet" href="popup.css">
+    <script src="popup-theme.js"></script>
   </head>
   <body data-paa-popup-root="true">
     <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -18,6 +19,8 @@
       <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".8" fill="currentColor" stroke="none"/></symbol>
       <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z"/></symbol>
       <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2M6.5 7l1 12.5A1.5 1.5 0 0 0 9 21h6a1.5 1.5 0 0 0 1.5-1.5L17.5 7"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2.5 12h2.2M19.3 12h2.2M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a6.8 6.8 0 0 0 10.7 10.7Z"/></symbol>
     </svg>
 
     <main class="app">
@@ -35,10 +38,16 @@
           <div id="profilePickerMenu" class="profile-popover" role="menu" aria-label="프로필 메뉴"></div>
         </div>
 
-        <p id="saveState" class="ds-save-text" data-state="idle" aria-live="polite">
-          <svg class="icon icon--xs" aria-hidden="true"><use href="#i-check"/></svg>
-          <span id="saveStateText">자동 저장</span>
-        </p>
+        <div class="ds-header-right">
+          <p id="saveState" class="ds-save-text" data-state="idle" aria-live="polite">
+            <svg class="icon icon--xs" aria-hidden="true"><use href="#i-check"/></svg>
+            <span id="saveStateText">자동 저장</span>
+          </p>
+          <button id="themeToggle" class="ds-theme-btn tds-press" type="button" aria-label="다크 모드로 전환" title="테마 전환">
+            <svg class="icon icon--sun" aria-hidden="true"><use href="#i-sun"/></svg>
+            <svg class="icon icon--moon" aria-hidden="true"><use href="#i-moon"/></svg>
+          </button>
+        </div>
       </header>
 
       <div class="ds-main">

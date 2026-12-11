@@ -186,3 +186,24 @@ test('profile creation and deletion work via Daystow bottom sheet and particles 
     assert.equal($('profileCountBadge').hidden, true);
   } finally { dom.window.close(); }
 });
+
+test('header theme toggle switches between dark and light and persists theme', async () => {
+  const { dom, w, store, $ } = await openPopup(sample);
+  try {
+    const toggle = $('themeToggle');
+    assert.ok(toggle);
+    assert.equal(w.document.documentElement.dataset.theme, undefined);
+
+    toggle.click();
+    await new Promise(resolve => setTimeout(resolve, 30));
+    assert.equal(w.document.documentElement.dataset.theme, 'dark');
+    assert.equal(toggle.dataset.effectiveTheme, 'dark');
+    assert.equal(store[KEY].theme, 'dark');
+
+    toggle.click();
+    await new Promise(resolve => setTimeout(resolve, 30));
+    assert.equal(w.document.documentElement.dataset.theme, 'light');
+    assert.equal(toggle.dataset.effectiveTheme, 'light');
+    assert.equal(store[KEY].theme, 'light');
+  } finally { dom.window.close(); }
+});

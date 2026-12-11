@@ -39,8 +39,42 @@
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
 }
 
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --tds-bg: #101012;
+  --tds-surface: #17171c;
+  --tds-grey100: #222229;
+  --tds-grey200: #2c2c35;
+  --tds-grey300: #3c3c47;
+  --tds-grey400: #565e6b;
+  --tds-grey500: #7e8794;
+  --tds-grey600: #9ea6b2;
+  --tds-grey700: #c3c8d1;
+  --tds-grey800: #e5e8eb;
+  --tds-grey900: #f9fafb;
+
+  --tds-blue50: rgba(49, 130, 246, 0.16);
+  --tds-blue500: #3182f6;
+  --tds-blue-hover: #4593fc;
+
+  --tds-red50: rgba(240, 68, 82, 0.16);
+  --tds-red500: #ff5c6c;
+  --tds-orange500: #ffb224;
+  --tds-green50: rgba(3, 178, 108, 0.16);
+  --tds-green500: #1ed48a;
+
+  --tds-toast-bg: rgba(44, 44, 53, 0.96);
+  --tds-toast-text: #f9fafb;
+  --tds-scrim: rgba(0, 0, 0, 0.62);
+  --tds-shadow-popover: 0 18px 44px -8px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --tds-bg: #101012;
     --tds-surface: #17171c;
     --tds-grey100: #222229;
@@ -71,11 +105,17 @@
 }
 
 * { box-sizing: border-box; }
-html { background: var(--tds-bg); }
+html {
+  background: var(--tds-bg);
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
 body {
   width: 420px;
   max-width: 100%;
   margin: 0;
+  overflow-x: hidden;
+  scrollbar-width: none;
   background: var(--tds-bg);
   color: var(--tds-grey900);
   font-family: var(--font-sans);
@@ -86,6 +126,13 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   user-select: none;
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.profile-popover::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 button, input { font-family: inherit; color: inherit; }
@@ -116,14 +163,13 @@ button:disabled { cursor: default; opacity: 0.45; }
   position: relative;
   display: flex;
   flex-direction: column;
-  min-height: 516px;
 }
 
 /* 1. Daystow Seamless Canvas Header */
 .ds-header {
   position: relative;
   display: flex;
-  flex: 0 0 54px;
+  flex: 0 0 50px;
   align-items: center;
   justify-content: space-between;
   padding: 0 18px 0 20px;
@@ -179,13 +225,19 @@ button:disabled { cursor: default; opacity: 0.45; }
 }
 .profile-picker[data-open="true"] .ds-brand-chevron { transform: rotate(180deg); }
 
+.ds-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
 .ds-save-text {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   height: 26px;
   margin: 0;
-  padding: 0 9px;
+  padding: 0 8px;
   border-radius: 999px;
   font-size: 12.5px;
   font-weight: 600;
@@ -197,6 +249,24 @@ button:disabled { cursor: default; opacity: 0.45; }
 .ds-save-text[data-state="saved"] { color: var(--tds-green500); background: var(--tds-green50); }
 .ds-save-text[data-state="saved"] .icon { display: block; }
 .ds-save-text[data-state="error"] { color: var(--tds-red500); background: var(--tds-red50); }
+
+.ds-theme-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: var(--tds-grey500);
+}
+.ds-theme-btn:hover {
+  background: var(--tds-grey200);
+  color: var(--tds-grey900);
+}
+.ds-theme-btn .icon { width: 16px; height: 16px; stroke-width: 2; }
+.ds-theme-btn .icon--sun { display: none; }
+.ds-theme-btn .icon--moon { display: block; }
+.ds-theme-btn[data-effective-theme="dark"] .icon--sun { display: block; }
+.ds-theme-btn[data-effective-theme="dark"] .icon--moon { display: none; }
 
 /* Profile Popover */
 .profile-popover {
@@ -270,8 +340,8 @@ button:disabled { cursor: default; opacity: 0.45; }
 .ds-main {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 2px 16px 14px;
+  gap: 8px;
+  padding: 0 16px 12px;
 }
 
 /* Slim Notice Card (Abnormal states only) */
@@ -280,8 +350,8 @@ button:disabled { cursor: default; opacity: 0.45; }
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 12px 15px;
-  border-radius: 18px;
+  padding: 9px 14px;
+  border-radius: 16px;
   background: var(--tds-surface);
 }
 .ds-notice__left {
@@ -316,7 +386,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 .ds-card {
   background: var(--tds-surface);
   border-radius: 24px;
-  padding: 18px 20px 20px;
+  padding: 15px 18px 16px;
 }
 
 /* Daystow Segmented Control */
@@ -326,10 +396,10 @@ button:disabled { cursor: default; opacity: 0.45; }
   padding: 3px;
   border-radius: 12px;
   background: var(--tds-grey100);
-  margin-bottom: 16px;
+  margin-bottom: 13px;
 }
 .ds-segment-btn {
-  min-height: 36px;
+  min-height: 34px;
   border-radius: 9px;
   font-weight: 600;
   color: var(--tds-grey600);
@@ -352,7 +422,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 .ds-form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 9px;
 }
 .ds-form[data-animate="true"] { animation: fade-up 180ms var(--ease-spring); }
 .ds-grid-2 {
@@ -368,7 +438,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 .ds-field {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
 }
 .ds-field--narrow { max-width: 170px; }
@@ -384,9 +454,9 @@ button:disabled { cursor: default; opacity: 0.45; }
   position: relative;
   display: flex;
   align-items: center;
-  height: 42px;
-  padding: 0 13px;
-  border-radius: 14px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 13px;
   background: var(--tds-grey100);
   border: 1.5px solid transparent;
   transition: background-color 150ms ease, border-color 150ms ease;
@@ -442,11 +512,11 @@ button:disabled { cursor: default; opacity: 0.45; }
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
-  height: 42px;
+  height: 38px;
   align-items: stretch;
 }
 .ds-pill {
-  min-height: 36px;
+  min-height: 34px;
   padding: 0 14px;
   border-radius: 999px;
   background: var(--tds-grey100);
@@ -457,7 +527,7 @@ button:disabled { cursor: default; opacity: 0.45; }
   justify-content: center;
   gap: 4px;
 }
-.ds-pills--pair .ds-pill { border-radius: 14px; min-height: 42px; padding: 0 10px; }
+.ds-pills--pair .ds-pill { border-radius: 13px; min-height: 38px; padding: 0 10px; }
 .ds-pill:hover { background: var(--tds-grey200); }
 .ds-pill[aria-checked="true"] {
   background: var(--tds-grey900);

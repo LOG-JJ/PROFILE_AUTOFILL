@@ -36,6 +36,7 @@
   PopupApp.DEFAULT_SETTINGS = Object.freeze({
     enableSuggestions: true,
     autoAgreeTerms: false,
+    theme: "system",
     activeProfileId: "",
     profiles: []
   });
