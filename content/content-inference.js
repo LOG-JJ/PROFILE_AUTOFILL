@@ -221,7 +221,8 @@
       return null;
     }
 
-    return buildSuggestion(element, fieldType, value);
+    const suggestion = buildSuggestion(element, fieldType, value);
+    return suggestion.value == null ? null : suggestion;
   }
 
   // "영문 이름" / "한자 성명" fields must not receive a Hangul name.
@@ -1547,7 +1548,8 @@
         continue;
       }
 
-      if (fieldType === "phone" && ContentApp.isPhonePrefixControl(element)) {
+      if (fieldType === "phone" && (ContentApp.isPhonePrefixControl(element) ||
+          ContentApp.normalizePhoneValueForElement(element, fieldValue) == null)) {
         continue;
       }
 

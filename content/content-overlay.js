@@ -610,23 +610,36 @@
       return;
     }
 
-    fillField(state.activeSuggestion.element, rawValue, state.activeSuggestion.fieldType);
-    ContentApp.queueAutoAgree();
+    if (fillField(state.activeSuggestion.element, rawValue, state.activeSuggestion.fieldType) > 0) {
+      ContentApp.queueAutoAgree();
+    }
     hideOverlay();
   }
 
-  function fillField(element, rawValue, fieldType) {
-    const group = ContentApp.getSegmentedFieldGroup?.(element, fieldType, rawValue);
-
-    if (group?.length > 1) {
-      for (const member of group) {
-        assignValue(member, rawValue, fieldType);
-      }
-      return group.length;
+  function fillField(element, rawValue, fieldType, snapshot) {
+    const group = ContentApp.getSegmentedFieldGroup?.(element, fieldType);
+    const controls = group || [element];
+    const segmentedPhone = group && fieldType === "phone";
+    const values = segmentedPhone
+      ? ContentApp.getPhoneSegmentValues(group, rawValue)
+      : controls.map((control) => ContentApp.normalizeElementValue(control, rawValue, fieldType));
+    if (!values || values.some((value) => value == null)) {
+      return 0;
     }
 
-    assignValue(element, rawValue, fieldType);
-    return 1;
+    const assignments = controls.map((control, index) => ({ control, value: values[index] }))
+      .filter(({ control, value }) => !(segmentedPhone && control instanceof HTMLSelectElement &&
+        control.selectedIndex >= 0 && control.value === value));
+
+    if (snapshot) {
+      for (const { control } of assignments) {
+        snapshot.push({ element: control, value: control.value });
+      }
+    }
+    for (const { control, value } of assignments) {
+      setFieldValue(control, value);
+    }
+    return assignments.length;
   }
 
   function isSecureKeyboardField(element) {
@@ -694,20 +707,7 @@
       return 0;
     }
 
-    const snapshot = [];
-    let filled = 0;
-    for (const field of fields) {
-      if (!field.element?.isConnected || ContentApp.hasUserValue?.(field.element)) {
-        continue;
-      }
-      snapshot.push({ element: field.element, value: field.element.value || "" });
-      fillField(field.element, field.value, field.fieldType);
-      filled += 1;
-    }
-
-    if (snapshot.length) {
-      state.lastFillSnapshot = snapshot;
-    }
+    const filled = fillEmptyFields(fields);
     showDoneState(filled);
     return filled;
   }
@@ -737,6 +737,12 @@
 
   function assignValue(element, value, fieldType = null) {
     const normalizedValue = ContentApp.normalizeElementValue(element, value, fieldType);
+    if (normalizedValue != null) {
+      setFieldValue(element, normalizedValue);
+    }
+  }
+
+  function setFieldValue(element, value) {
     const prototype = element instanceof HTMLTextAreaElement
       ? HTMLTextAreaElement.prototype
       : element instanceof HTMLSelectElement
@@ -745,15 +751,15 @@
     const valueSetter = Object.getOwnPropertyDescriptor(prototype, "value")?.set;
 
     if (valueSetter) {
-      valueSetter.call(element, normalizedValue);
+      valueSetter.call(element, value);
     } else {
-      element.value = normalizedValue;
+      element.value = value;
     }
 
     // Our own synthetic events must not re-run suggestion logic mid-fill.
     state.programmaticFill = true;
     try {
-      dispatchValueEvents(element, normalizedValue);
+      dispatchValueEvents(element, value);
     } finally {
       state.programmaticFill = false;
     }
@@ -874,22 +880,26 @@
   }
 
   function fillPageFields() {
-    const fields = findPageFillableFields();
+    const filled = fillEmptyFields(findPageFillableFields());
+    hideOverlay();
+    return filled;
+  }
+
+  function fillEmptyFields(fields) {
     const snapshot = [];
     let filled = 0;
     for (const field of fields) {
       if (!field.element?.isConnected || ContentApp.hasUserValue?.(field.element)) {
         continue;
       }
-      snapshot.push({ element: field.element, value: field.element.value || "" });
-      fillField(field.element, field.value, field.fieldType);
-      filled += 1;
+      if (fillField(field.element, field.value, field.fieldType, snapshot) > 0) {
+        filled += 1;
+      }
     }
 
     if (snapshot.length) {
       state.lastFillSnapshot = snapshot;
     }
-    hideOverlay();
     return filled;
   }
 
@@ -904,7 +914,7 @@
       if (!item.element?.isConnected) {
         continue;
       }
-      assignValue(item.element, item.value, null);
+      setFieldValue(item.element, item.value);
       restored += 1;
     }
     state.lastFillSnapshot = null;

@@ -62,6 +62,67 @@ test('Greeting: label pointing at a missing id still resolves name, email and ph
   } finally { closeWindow(dom); }
 });
 
+test('phone suggestion matches the visible prefix to its option value and fills the remaining digits', () => {
+  const { dom, w, app } = setup('https://example.com/apply', `<form>
+    <div><label for="phoneTail">휴대폰 번호</label><div>
+      <select name="phonePrefix"><option value="mobile-b">011</option><option value="mobile-a">010</option></select>
+      <input id="phoneTail" placeholder="12341234" inputmode="numeric">
+    </div></div>
+    <label><input type="checkbox">재외국민(해외전화)</label>
+  </form>`);
+  try {
+    const prefix = w.document.querySelector('select');
+    const tail = w.document.getElementById('phoneTail');
+    const checkbox = w.document.querySelector('input[type="checkbox"]');
+
+    app.refreshSuggestion(tail);
+    app.state.overlay.querySelector('.paa-card__button--primary').click();
+    assert.equal(prefix.value, 'mobile-a');
+    assert.equal(tail.value, '12345678');
+    assert.equal(checkbox.checked, false);
+  } finally { closeWindow(dom); }
+});
+
+test('page fill and undo apply to both parts of a phone number', () => {
+  const { dom, w, app } = setup('https://example.com/apply', `<form>
+    <div><label for="phoneTail">휴대폰 번호</label>
+      <select name="phonePrefix"><option value="011">011</option><option value="010">010</option></select>
+      <input id="phoneTail" name="mobile_phone_tail" placeholder="뒤 8자리">
+    </div>
+  </form>`);
+  try {
+    const prefix = w.document.querySelector('select');
+    const tail = w.document.getElementById('phoneTail');
+    const changes = [];
+    prefix.addEventListener('change', () => changes.push(prefix.value));
+
+    assert.equal(app.fillPageFields(), 1);
+    assert.equal(prefix.value, '010');
+    assert.equal(tail.value, '12345678');
+    app.undoLastFill();
+    assert.equal(prefix.value, '011');
+    assert.equal(tail.value, '');
+    assert.deepEqual(changes, ['010', '011']);
+  } finally { closeWindow(dom); }
+});
+
+test('split phone filling is skipped when the saved prefix cannot be selected', () => {
+  const { dom, w, app } = setup('https://example.com/apply', `<form>
+    <div><label for="phoneTail">휴대폰 번호</label>
+      <select name="phonePrefix"><option value="011">011</option><option value="010" disabled>010</option></select>
+      <input id="phoneTail" type="tel" maxlength="8">
+    </div>
+  </form>`);
+  try {
+    const prefix = w.document.querySelector('select');
+    const tail = w.document.getElementById('phoneTail');
+    assert.equal(app.inferSuggestion(tail, app.state.settings.profile), null);
+    assert.equal(app.fillPageFields(), 0);
+    assert.equal(prefix.value, '011');
+    assert.equal(tail.value, '');
+  } finally { closeWindow(dom); }
+});
+
 test('Greenhouse: first/last name receive split parts instead of the full name', () => {
   const { dom, w, app } = setup('https://job-boards.greenhouse.io/acme/jobs/1', fixture('greenhouse-apply.html'));
   try {

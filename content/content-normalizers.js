@@ -28,30 +28,41 @@
   }
 
   function normalizePhoneValueForElement(element, rawValue) {
+    const group = getSegmentedFieldGroup(element, "phone");
+    if (group) {
+      return getPhoneSegmentValues(group, rawValue)?.[group.indexOf(element)] ?? null;
+    }
+
     const digits = ContentApp.normalizePhoneNumber(rawValue);
-    if (!digits) {
-      return "";
+    if (element instanceof HTMLSelectElement) {
+      const option = Array.from(element.options).find((option) => option.value === digits && !isDisabledOption(option));
+      return option?.value ?? null;
     }
+    return digits;
+  }
 
-    if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
-      return digits;
-    }
-
-    const group = getPhoneControlGroup(element);
-    if (!group || group.length <= 1) {
-      return digits;
-    }
-
-    if (!shouldUseSegmentedPhoneValue(element, group, digits)) {
-      return digits;
-    }
-
-    const targetIndex = group.indexOf(element);
-    if (targetIndex === -1) {
-      return digits;
-    }
-
+  function getPhoneSegmentValues(group, rawValue) {
+    const digits = ContentApp.normalizePhoneNumber(rawValue);
     const segmentLengths = getPhoneSegmentLengths(group, digits);
+    const segments = group.map((_, index) => slicePhoneSegment(digits, segmentLengths, index));
+
+    const prefix = group[0];
+    if (!(prefix instanceof HTMLSelectElement)) {
+      return segments;
+    }
+
+    if (segments.some((segment, index) => {
+      const maxLength = getElementMaxLength(group[index]);
+      return !segment || (maxLength > 0 && segment.length > maxLength);
+    }) || segments.join("") !== digits) {
+      return null;
+    }
+
+    const option = findPhonePrefixOption(prefix, segments[0]);
+    return option ? [option.value, ...segments.slice(1)] : null;
+  }
+
+  function slicePhoneSegment(digits, segmentLengths, targetIndex) {
     const consumedPrefix = segmentLengths
       .slice(0, targetIndex)
       .reduce((total, length) => total + Math.max(length, 0), 0);
@@ -73,6 +84,10 @@
   }
 
   function getPhoneSegmentLengths(group, digits) {
+    if (group.length === 2 && group[0] instanceof HTMLSelectElement) {
+      return [estimatePhoneSegmentLength(group[0], 0, group), 0];
+    }
+
     const lengths = group.map((control, index) => estimatePhoneSegmentLength(control, index, group));
     if (group.length !== 3) {
       return lengths;
@@ -93,22 +108,19 @@
     return lengths;
   }
 
-  function shouldUseSegmentedPhoneValue(element, group, digits) {
-    if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
+  function shouldUseSegmentedPhoneValue(group) {
+    const [first, ...rest] = group;
+    if (rest.some((control) => control instanceof HTMLSelectElement)) {
       return false;
     }
 
-    const textInputs = group.filter((control) => control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement);
-    const maxLength = getElementMaxLength(element);
-    const placeholderDigits = ContentApp.normalizePhoneNumber(element.placeholder || "");
-
-    if (textInputs.length >= 2) {
+    if (!(first instanceof HTMLSelectElement) || rest.length >= 2) {
       return true;
     }
 
-    if (!ContentApp.hasPhonePrefixSibling(element)) {
-      return false;
-    }
+    const [element] = rest;
+    const maxLength = getElementMaxLength(element);
+    const placeholderDigits = ContentApp.normalizePhoneNumber(element.placeholder || "");
 
     if (maxLength > 0) {
       return maxLength <= 8;
@@ -259,7 +271,7 @@
   }
 
   function findPhoneGroupScope(element) {
-    let current = element.parentElement;
+    let current = element?.parentElement;
 
     while (current && current !== document.body) {
       const controls = Array.from(current.querySelectorAll("input, select"))
@@ -274,7 +286,7 @@
       current = current.parentElement;
     }
 
-    return element.form || element.parentElement;
+    return element?.form || element?.parentElement;
   }
 
   function isPhoneRelatedControl(control) {
@@ -293,40 +305,54 @@
   }
 
   function isPhonePrefixControl(control) {
-    if (!(control instanceof HTMLInputElement || control instanceof HTMLSelectElement)) {
+    if (control instanceof HTMLSelectElement) {
+      return Array.from(control.options).some(getPhoneOptionPrefix);
+    }
+
+    if (!(control instanceof HTMLInputElement)) {
       return false;
     }
 
-    const directValue = control instanceof HTMLSelectElement
-      ? control.value
-      : control.value || control.placeholder || "";
-    const digits = ContentApp.normalizePhoneNumber(directValue);
+    const digits = ContentApp.normalizePhoneNumber(control.value || control.placeholder);
     if (isKnownPhonePrefixDigits(digits)) {
       return true;
-    }
-
-    if (control instanceof HTMLSelectElement) {
-      return Array.from(control.options).some((option) => {
-        const optionDigits = ContentApp.normalizePhoneNumber(option.value || option.textContent || "");
-        return isKnownPhonePrefixDigits(optionDigits);
-      });
     }
 
     const maxLength = getElementMaxLength(control);
     return Boolean(maxLength && maxLength <= 4 && ContentApp.inferFieldType(control) === "phone");
   }
 
+  function getPhoneOptionPrefix(option) {
+    const labelDigits = ContentApp.normalizePhoneNumber(option.textContent);
+    if (isKnownPhonePrefixDigits(labelDigits)) {
+      return labelDigits;
+    }
+
+    const valueDigits = ContentApp.normalizePhoneNumber(option.value);
+    return isKnownPhonePrefixDigits(valueDigits) ? valueDigits : "";
+  }
+
+  function findPhonePrefixOption(select, digits) {
+    const selected = select.options[select.selectedIndex];
+    if (selected && getPhoneOptionPrefix(selected) === digits && !isDisabledOption(selected)) {
+      return selected;
+    }
+
+    if (select.matches(":disabled")) {
+      return null;
+    }
+
+    return Array.from(select.options).find((option) => getPhoneOptionPrefix(option) === digits && !isDisabledOption(option));
+  }
+
+  function isDisabledOption(option) {
+    return option.disabled || Boolean(option.closest("optgroup[disabled]"));
+  }
+
   function estimatePhoneSegmentLength(control, index, group) {
     if (control instanceof HTMLSelectElement) {
-      const valueDigits = ContentApp.normalizePhoneNumber(control.value);
-      if (isKnownPhonePrefixDigits(valueDigits)) {
-        return valueDigits.length;
-      }
-
-      const optionDigits = Array.from(control.options)
-        .map((option) => ContentApp.normalizePhoneNumber(option.value || option.textContent || ""))
-        .find((digits) => isKnownPhonePrefixDigits(digits));
-      return optionDigits?.length || 0;
+      const prefix = Array.from(control.options).map(getPhoneOptionPrefix).find(Boolean);
+      return prefix?.length || 0;
     }
 
     const maxLength = getElementMaxLength(control);
@@ -335,7 +361,7 @@
     }
 
     const placeholderDigits = ContentApp.normalizePhoneNumber(control.placeholder || "");
-    if (placeholderDigits.length > 0 && placeholderDigits.length <= 8) {
+    if (placeholderDigits.length >= 2 && placeholderDigits.length <= 8) {
       return placeholderDigits.length;
     }
 
@@ -464,13 +490,10 @@
     });
   }
 
-  function getSegmentedFieldGroup(element, fieldType, rawValue = "") {
+  function getSegmentedFieldGroup(element, fieldType) {
     if (fieldType === "phone") {
       const group = getPhoneControlGroup(element);
-      const digits = ContentApp.normalizePhoneNumber(rawValue);
-      return group && group.length > 1 && shouldUseSegmentedPhoneValue(element, group, digits)
-        ? group
-        : null;
+      return group && shouldUseSegmentedPhoneValue(group) ? group : null;
     }
 
     if (fieldType === "email") {
@@ -654,6 +677,7 @@
   Object.assign(ContentApp, {
     normalizeValueForField,
     normalizePhoneValueForElement,
+    getPhoneSegmentValues,
     getPhoneSegmentLengths,
     shouldUseSegmentedPhoneValue,
     getPhoneControlGroup,
